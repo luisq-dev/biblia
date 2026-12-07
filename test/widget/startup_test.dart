@@ -1,19 +1,63 @@
+import 'dart:async';
+
+import 'package:biblia/data/bible_repository.dart';
 import 'package:biblia/main.dart' as entrypoint;
 import 'package:biblia/state/bible_library.dart';
-import 'package:biblia/state/bible_search_controller.dart';
-import 'package:biblia/state/favorites_controller.dart';
-import 'package:biblia/state/history_controller.dart';
-import 'package:biblia/state/reading_controller.dart';
-import 'package:biblia/state/settings_controller.dart';
 import 'package:biblia/ui/home/home_shell.dart';
 import 'package:biblia/ui/search/search_screen.dart';
 import 'package:biblia/ui/favorites/favorites_screen.dart';
+import 'package:biblia/ui/startup/app_startup.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../helpers/test_support.dart';
+
+class _PendingBibleRepository extends FakeBibleRepository {
+  _PendingBibleRepository() : super(result: const BibleLoadResult.empty());
+
+  final ready = Completer<BibleLoadResult>();
+
+  @override
+  Future<BibleLoadResult> load() => ready.future;
+}
+
 void main() {
+  testWidgets('permite usar la app mientras se abre el texto local', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final repository = _PendingBibleRepository();
+    await tester.pumpWidget(
+      AppStartup(
+        loadApplication: () => entrypoint.prepareApplication(repository),
+      ),
+    );
+    await tester.pump();
+    expect(find.byType(HomeShell), findsOneWidget);
+    final loading = find.byWidgetPredicate(
+      (widget) =>
+          widget is LinearProgressIndicator &&
+          widget.semanticsLabel == 'Abriendo el texto bíblico',
+    );
+    expect(loading, findsOneWidget);
+    expect(find.text('Génesis 1'), findsNothing);
+
+    await tester.tap(navigationTab('Favoritos'));
+    await tester.pump();
+    expect(find.text('Aún no tienes favoritos'), findsOneWidget);
+    await tester.tap(navigationTab('Lectura'));
+    await tester.pump();
+
+    repository.ready.complete(
+      BibleLoadResult(source: BibleSource.bundled, dataset: testDataset()),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Génesis 1'), findsOneWidget);
+    expect(loading, findsNothing);
+  });
+
   testWidgets(
     'el inicio muestra la lectura sin animación ni cargar otras pestañas',
     (tester) async {
@@ -25,7 +69,7 @@ void main() {
       expect(find.textContaining('Cargando'), findsNothing);
       for (
         var attempt = 0;
-        attempt < 100 && find.byType(HomeShell).evaluate().isEmpty;
+        attempt < 100 && find.text('Génesis 1').evaluate().isEmpty;
         attempt++
       ) {
         await tester.runAsync(
@@ -54,18 +98,7 @@ void main() {
       });
       expect(library.isSearchPrepared, isTrue);
 
-      final controllers = <ChangeNotifier>[
-        context.read<ReadingController>(),
-        context.read<BibleSearchController>(),
-        context.read<SettingsController>(),
-        context.read<FavoritesController>(),
-        context.read<HistoryController>(),
-        library,
-      ];
       await tester.pumpWidget(const SizedBox.shrink());
-      for (final controller in controllers) {
-        controller.dispose();
-      }
     },
   );
 }

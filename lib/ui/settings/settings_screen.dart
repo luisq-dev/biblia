@@ -246,11 +246,7 @@ class SettingsScreen extends StatelessWidget {
                     color: scheme.primary,
                   ),
                   title: const Text('Favoritos'),
-                  subtitle: Text(
-                    favorites.count == 1
-                        ? '1 versículo guardado'
-                        : '${favorites.count} versículos guardados',
-                  ),
+                  subtitle: Text(favorites.countLabel),
                 ),
               ],
             ),
@@ -299,7 +295,7 @@ class SettingsScreen extends StatelessWidget {
           const SizedBox(height: 16),
           Center(
             child: Text(
-              'Funciona completamente sin conexión.',
+              'Desarrollado por Luis Quintero.',
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodySmall
                   ?.copyWith(color: scheme.onSurfaceVariant),

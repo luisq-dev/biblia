@@ -34,9 +34,12 @@ void main() {
       ),
     );
     await openSettings(tester);
-    await tester.scrollUntilVisible(find.text('Exportar respaldo JSON'), 350);
+    await tester.scrollUntilVisible(
+      find.byIcon(Icons.file_download_outlined),
+      350,
+    );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Exportar respaldo JSON'));
+    await tester.tap(find.byIcon(Icons.file_download_outlined));
     await tester.pumpAndSettle();
     expect(UserBackup.decode(exported!).history, isNotEmpty);
     expect(find.text('Respaldo JSON exportado'), findsOneWidget);
@@ -62,16 +65,19 @@ void main() {
         ),
       );
       await openSettings(tester);
-      await tester.scrollUntilVisible(find.text('Importar respaldo JSON'), 350);
+      await tester.scrollUntilVisible(
+        find.byIcon(Icons.file_upload_outlined),
+        350,
+      );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Importar respaldo JSON'));
+      await tester.tap(find.byIcon(Icons.file_upload_outlined));
       await tester.pumpAndSettle();
       expect(find.text('¿Restaurar este respaldo?'), findsOneWidget);
       expect(harness.history.completedChapters, isEmpty);
       await tester.tap(find.text('Cancelar'));
       await tester.pumpAndSettle();
       expect(harness.history.completedChapters, isEmpty);
-      await tester.tap(find.text('Importar respaldo JSON'));
+      await tester.tap(find.byIcon(Icons.file_upload_outlined));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Restaurar'));
       await tester.pumpAndSettle();
@@ -98,13 +104,16 @@ void main() {
       ),
     );
     await openSettings(tester);
-    await tester.scrollUntilVisible(find.text('Importar respaldo JSON'), 350);
+    await tester.scrollUntilVisible(
+      find.byIcon(Icons.file_upload_outlined),
+      350,
+    );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Importar respaldo JSON'));
+    await tester.tap(find.byIcon(Icons.file_upload_outlined));
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsNothing);
     response = '{}';
-    await tester.tap(find.text('Importar respaldo JSON'));
+    await tester.tap(find.byIcon(Icons.file_upload_outlined));
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsNothing);
     expect(find.textContaining('Selecciona un respaldo JSON'), findsOneWidget);

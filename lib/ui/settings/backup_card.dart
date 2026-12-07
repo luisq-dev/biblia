@@ -5,6 +5,7 @@ import 'package:biblia/state/favorites_controller.dart';
 import 'package:biblia/state/history_controller.dart';
 import 'package:biblia/state/reading_controller.dart';
 import 'package:biblia/state/settings_controller.dart';
+import 'package:biblia/state/study_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -23,6 +24,7 @@ class _BackupCardState extends State<BackupCard> {
     favorites: context.read<FavoritesController>(),
     history: context.read<HistoryController>(),
     reading: context.read<ReadingController>(),
+    study: context.read<StudyController>(),
   );
 
   Future<void> _run(Future<void> Function() operation) async {
@@ -70,7 +72,8 @@ class _BackupCardState extends State<BackupCard> {
         title: const Text('¿Restaurar este respaldo?'),
         content: Text(
           '${backup.favorites.length} favoritos · ${backup.progress.completed.length} capítulos leídos.\n\n'
-          'Se reemplazarán tus favoritos, capítulos leídos, historial, posición de lectura y ajustes actuales por los del respaldo.',
+          'Se reemplazarán tus favoritos, capítulos leídos, historial, posición '
+          'de lectura, ajustes, notas, subrayados y cuaderno por los del respaldo.',
         ),
         actions: <Widget>[
           TextButton(
@@ -106,7 +109,7 @@ class _BackupCardState extends State<BackupCard> {
           if (_busy && !_confirming) const LinearProgressIndicator(),
           ListTile(
             leading: Icon(Icons.file_download_outlined, color: scheme.primary),
-            title: const Text('Exportar respaldo JSON'),
+            title: const Text('Exportar progreso'),
             subtitle: const Text('Elige dónde guardar tus datos'),
             enabled: !_busy,
             onTap: _export,
@@ -114,7 +117,7 @@ class _BackupCardState extends State<BackupCard> {
           const Divider(height: 1, indent: 56, endIndent: 16),
           ListTile(
             leading: Icon(Icons.file_upload_outlined, color: scheme.primary),
-            title: const Text('Importar respaldo JSON'),
+            title: const Text('Importar progreso'),
             subtitle: const Text('Recupera un respaldo de Biblia 1960'),
             enabled: !_busy,
             onTap: _import,

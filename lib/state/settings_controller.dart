@@ -7,6 +7,7 @@ class SettingsController extends ChangeNotifier {
     : _themeMode = _repository.loadThemeMode(),
       _colorPalette = _repository.loadColorPalette(),
       _readingFont = _repository.loadReadingFont(),
+      _readingSpacing = _repository.loadReadingSpacing(),
       _readingFontSize = _repository.loadReadingFontSize();
 
   final PreferencesRepository _repository;
@@ -15,12 +16,14 @@ class SettingsController extends ChangeNotifier {
   AppColorPalette _colorPalette;
   double _readingFontSize;
   ReadingFont _readingFont;
+  ReadingSpacing _readingSpacing;
 
   ThemeMode get themeMode => _themeMode;
 
   AppColorPalette get colorPalette => _colorPalette;
 
   ReadingFont get readingFont => _readingFont;
+  ReadingSpacing get readingSpacing => _readingSpacing;
 
   double get readingFontSize => _readingFontSize;
 
@@ -43,6 +46,13 @@ class SettingsController extends ChangeNotifier {
     _readingFont = font;
     notifyListeners();
     await _repository.saveReadingFont(font);
+  }
+
+  Future<void> setReadingSpacing(ReadingSpacing spacing) async {
+    if (_readingSpacing == spacing) return;
+    _readingSpacing = spacing;
+    notifyListeners();
+    await _repository.saveReadingSpacing(spacing);
   }
 
   Future<void> setReadingFontSize(double size) async {

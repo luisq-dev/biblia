@@ -198,7 +198,7 @@ abstract final class BibleDataParser {
           );
         }
 
-        final List<Verse> verses = <Verse>[];
+        final List<String> verses = <String>[];
         for (
           int verseIndex = 0;
           verseIndex < versesValue.length;
@@ -218,11 +218,15 @@ abstract final class BibleDataParser {
               '${canonical.name} está vacío.',
             );
           }
-          verses.add(Verse(number: verseIndex + 1, text: text));
+          verses.add(text);
         }
 
         chapters.add(
-          BibleChapter(bookId: canonical.id, number: number, verses: verses),
+          BibleChapter.fromSequentialText(
+            bookId: canonical.id,
+            number: number,
+            text: verses,
+          ),
         );
       }
 
@@ -236,11 +240,6 @@ abstract final class BibleDataParser {
     if (isComplete) {
       _validateComplete(books, origin);
     }
-
-    books.sort(
-      (BibleBookContent a, BibleBookContent b) =>
-          BibleCatalog.indexOf(a.bookId) - BibleCatalog.indexOf(b.bookId),
-    );
 
     final int chapterCount = books.fold<int>(
       0,

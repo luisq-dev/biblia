@@ -10,6 +10,7 @@ class PreferencesRepository {
   static const String _themeModeKey = 'settings.theme_mode.v1';
   static const String _readingFontSizeKey = 'settings.reading_font_size.v1';
   static const String _readingFontKey = 'settings.reading_font.v1';
+  static const String _readingSpacingKey = 'settings.reading_spacing.v1';
   static const String _colorPaletteKey = 'settings.color_palette.v1';
   static const double minFontSize = 15;
   static const double maxFontSize = 30;
@@ -46,6 +47,13 @@ class PreferencesRepository {
 
   Future<void> saveReadingFont(ReadingFont font) async {
     await _preferences.setString(_readingFontKey, font.id);
+  }
+
+  ReadingSpacing loadReadingSpacing() =>
+      ReadingSpacing.fromId(_preferences.getString(_readingSpacingKey));
+
+  Future<void> saveReadingSpacing(ReadingSpacing spacing) async {
+    await _preferences.setString(_readingSpacingKey, spacing.name);
   }
 
   double loadReadingFontSize() {

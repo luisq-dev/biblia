@@ -15,15 +15,37 @@ class BibleChapter {
     required this.bookId,
     required this.number,
     required List<Verse> verses,
-  }) : verses = List<Verse>.unmodifiable(verses);
+  }) : _providedVerses = List<Verse>.unmodifiable(verses),
+       _sequentialText = const [],
+       verseCount = verses.length;
+
+  BibleChapter.fromSequentialText({
+    required this.bookId,
+    required this.number,
+    required List<String> text,
+  }) : _providedVerses = null,
+       _sequentialText = List<String>.unmodifiable(text),
+       verseCount = text.length;
 
   final String bookId;
   final int number;
-  final List<Verse> verses;
+  final List<Verse>? _providedVerses;
+  final List<String> _sequentialText;
+  final int verseCount;
 
-  int get verseCount => verses.length;
+  late final List<Verse> verses =
+      _providedVerses ??
+      List<Verse>.unmodifiable(
+        Iterable.generate(
+          verseCount,
+          (index) => Verse(number: index + 1, text: _sequentialText[index]),
+        ),
+      );
 
   Verse? verse(int number) {
+    if (_providedVerses == null) {
+      return number < 1 || number > verseCount ? null : verses[number - 1];
+    }
     for (final Verse verse in verses) {
       if (verse.number == number) return verse;
     }

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:biblia/data/history_repository.dart';
 import 'package:biblia/data/models/bible_reference.dart';
 import 'package:biblia/data/models/reading_progress.dart';
+import 'package:biblia/data/models/study_data.dart';
 import 'package:biblia/data/models/user_backup.dart';
 import 'package:biblia/services/backup_service.dart';
 import 'package:biblia/state/history_controller.dart';
@@ -22,6 +23,7 @@ BackupService backupService(AppHarness harness) => BackupService(
   favorites: harness.favorites,
   history: harness.history,
   reading: harness.reading,
+  study: harness.study,
 );
 
 void main() {
@@ -68,9 +70,34 @@ void main() {
     await harness.settings.setColorPalette(AppColorPalette.sageGreen);
     await harness.settings.setReadingFont(ReadingFont.modern);
     await harness.settings.setReadingFontSize(24);
+    await harness.settings.setReadingSpacing(ReadingSpacing.wide);
     await harness.favorites.toggle(
       reference: favoriteReference,
       text: 'Favorito de prueba',
+    );
+    await harness.favorites.createCategory('Estudio');
+    await harness.favorites.createCategory('Pendientes');
+    await harness.favorites.moveToCategory(favoriteReference, 'Estudio');
+    final categoryOrder = [
+      'Estudio',
+      'Esperanza',
+      'Pendientes',
+      'Fe',
+      'Oración',
+    ];
+    await harness.favorites.reorderCategories(categoryOrder);
+    await harness.study.setNote(favoriteReference, 'Nota para el estudio.');
+    await harness.study.setUnderline([favoriteReference], UnderlineColor.blue);
+    await harness.study.saveEntry(
+      title: 'Mi estudio',
+      text: 'Apuntes',
+      passages: [favoriteReference],
+    );
+    await harness.favorites.saveVerses(
+      chapter: firstChapter,
+      verses: harness.reading.currentChapter!.verses,
+      category: 'Estudio',
+      wholeChapter: true,
     );
     await harness.history.toggleCompleted(firstChapter);
     harness.reading.goToNextChapter();
@@ -82,20 +109,42 @@ void main() {
     final encoded = original.encode();
     final decoded = UserBackup.decode(encoded);
     expect(jsonDecode(decoded.encode()), jsonDecode(encoded));
-    await harness.favorites.clear();
+    await harness.favorites.restore([]);
+    await harness.study.restore(const StudyData.empty());
     await harness.history.toggleCompleted(firstChapter);
     await harness.history.clear();
     await harness.settings.setReadingFont(ReadingFont.classic);
+    await harness.settings.setReadingSpacing(ReadingSpacing.compact);
     await harness.settings.setThemeMode(ThemeMode.light);
     await service.restore(decoded);
     await tester.pumpAndSettle();
-    expect(harness.favorites.favorites.single.text, 'Favorito de prueba');
+    expect(
+      harness.favorites.favoriteFor(favoriteReference)?.text,
+      'Favorito de prueba',
+    );
+    expect(harness.favorites.favoriteFor(firstChapter)?.category, 'Estudio');
+    expect(
+      harness.favorites.favoriteFor(firstChapter)?.reference.verse,
+      isNull,
+    );
+    expect(
+      harness.study.annotationFor(favoriteReference).note,
+      'Nota para el estudio.',
+    );
+    expect(
+      harness.study.annotationFor(favoriteReference).underline,
+      UnderlineColor.blue,
+    );
+    expect(harness.study.data.entries.single.passages, [favoriteReference]);
+    expect(harness.favorites.customCategories, ['Estudio', 'Pendientes']);
+    expect(harness.favorites.categories, categoryOrder);
     expect(harness.history.isCompleted(firstChapter), isTrue);
     expect(harness.reading.reference, secondChapter);
     expect(harness.settings.themeMode, ThemeMode.dark);
     expect(harness.settings.readingFont, ReadingFont.modern);
     expect(harness.settings.colorPalette, AppColorPalette.sageGreen);
     expect(harness.settings.readingFontSize, 24);
+    expect(harness.settings.readingSpacing, ReadingSpacing.wide);
     final persisted = HistoryRepository(harness.preferences).loadProgress();
     expect(persisted.completed, {firstChapter});
     expect(persisted.position?.reference.chapterReference(), secondChapter);

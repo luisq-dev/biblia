@@ -8,12 +8,14 @@ import 'package:biblia/data/history_repository.dart';
 import 'package:biblia/data/models/bible_book.dart';
 import 'package:biblia/data/models/bible_dataset.dart';
 import 'package:biblia/data/preferences_repository.dart';
+import 'package:biblia/data/study_repository.dart';
 import 'package:biblia/state/bible_library.dart';
 import 'package:biblia/state/bible_search_controller.dart';
 import 'package:biblia/state/favorites_controller.dart';
 import 'package:biblia/state/history_controller.dart';
 import 'package:biblia/state/reading_controller.dart';
 import 'package:biblia/state/settings_controller.dart';
+import 'package:biblia/state/study_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -23,26 +25,26 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:biblia/app.dart';
 
 /// Contenido de interfaz para pruebas. No reproduce ninguna traducción bíblica.
-const Map<String, Map<int, List<String>>> _testBooks =
-    <String, Map<int, List<String>>>{
-      'GEN': <int, List<String>>{
-        1: <String>[
-          'Versículo de prueba con amor y esperanza para la interfaz.',
-          'El corazón y la canción aparecen con tildes en este texto de prueba.',
-          'La navegación entre capítulos funciona sin conexión.',
-        ],
-        2: <String>['Segundo capítulo de prueba para comprobar la navegación.'],
-      },
-      'PSA': <int, List<String>>{
-        23: <String>['Capítulo de prueba en el libro de los Salmos.'],
-      },
-      'MAT': <int, List<String>>{
-        1: <String>[
-          'Texto de prueba del Nuevo Testamento.',
-          'La búsqueda distingue Testamentos en la interfaz.',
-        ],
-      },
-    };
+const Map<String, Map<int, List<String>>>
+_testBooks = <String, Map<int, List<String>>>{
+  'GEN': <int, List<String>>{
+    1: <String>[
+      'Versículo de prueba con amor y esperanza para la interfaz.',
+      'El corazón y la canción aparecen con tildes en este texto de prueba.',
+      'La navegación entre capítulos funciona sin conexión.',
+    ],
+    2: <String>['Segundo capítulo de prueba para comprobar la navegación.'],
+  },
+  'PSA': <int, List<String>>{
+    23: <String>['Capítulo de prueba en el libro de los Salmos.'],
+  },
+  'MAT': <int, List<String>>{
+    1: <String>[
+      'Texto de prueba del Nuevo Testamento.',
+      'La búsqueda distingue Testamentos en la interfaz.',
+    ],
+  },
+};
 
 Map<String, Object?> testBibleMap({bool isDemo = true}) {
   return <String, Object?>{
@@ -67,10 +69,7 @@ Map<String, Object?> testBibleMap({bool isDemo = true}) {
           'chapters': <Object?>[
             for (final MapEntry<int, List<String>> chapter
                 in entry.value.entries)
-              <String, Object?>{
-                'number': chapter.key,
-                'verses': chapter.value,
-              },
+              <String, Object?>{'number': chapter.key, 'verses': chapter.value},
           ],
         },
     ],
@@ -174,6 +173,7 @@ class AppHarness {
     required this.library,
     required this.reading,
     required this.search,
+    required this.study,
   });
 
   final SharedPreferences preferences;
@@ -183,6 +183,7 @@ class AppHarness {
   final BibleLibrary library;
   final ReadingController reading;
   final BibleSearchController search;
+  final StudyController study;
 }
 
 /// Monta la aplicación completa con repositorios controlados por la prueba.
@@ -215,6 +216,7 @@ Future<AppHarness> pumpBibleApp(
   final BibleLibrary library = BibleLibrary(bibleRepository);
   final ReadingController reading = ReadingController(library, history);
   final BibleSearchController search = BibleSearchController(library);
+  final study = StudyController(StudyRepository(preferences));
 
   await library.load();
 
@@ -223,6 +225,7 @@ Future<AppHarness> pumpBibleApp(
       providers: [
         ChangeNotifierProvider<SettingsController>.value(value: settings),
         ChangeNotifierProvider<FavoritesController>.value(value: favorites),
+        ChangeNotifierProvider<StudyController>.value(value: study),
         ChangeNotifierProvider<HistoryController>.value(value: history),
         ChangeNotifierProvider<BibleLibrary>.value(value: library),
         ChangeNotifierProvider<ReadingController>.value(value: reading),
@@ -241,6 +244,7 @@ Future<AppHarness> pumpBibleApp(
     library: library,
     reading: reading,
     search: search,
+    study: study,
   );
 }
 
@@ -263,4 +267,5 @@ Future<void> disposeHarness(AppHarness harness) async {
   harness.settings.dispose();
   harness.favorites.dispose();
   harness.history.dispose();
+  harness.study.dispose();
 }

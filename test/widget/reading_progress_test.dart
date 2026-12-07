@@ -3,6 +3,7 @@ import 'package:biblia/data/bible_repository.dart';
 import 'package:biblia/data/models/bible_reference.dart';
 import 'package:biblia/data/models/reading_progress.dart';
 import 'package:biblia/data/models/user_backup.dart';
+import 'package:biblia/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -31,6 +32,52 @@ double scrollOffset(WidgetTester tester) => tester
 
 void main() {
   testWidgets(
+    'ajusta la lectura a mitad del capítulo y conserva el versículo',
+    (tester) async {
+      final harness = await pumpBibleApp(tester, result: longChapter());
+      final progress = find.byWidgetPredicate(
+        (widget) =>
+            widget is LinearProgressIndicator &&
+            widget.semanticsLabel == 'Avance del capítulo',
+      );
+      expect(tester.widget<LinearProgressIndicator>(progress).value, 0);
+      await tester.drag(find.byType(Scrollbar).first, const Offset(0, -900));
+      await tester.pumpAndSettle();
+      final anchor = harness.history.position!.reference;
+      expect(anchor.verse, greaterThan(1));
+      expect(
+        tester.widget<LinearProgressIndicator>(progress).value,
+        greaterThan(0),
+      );
+
+      await tester.tap(find.byTooltip('Ajustar lectura'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Amplio'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Aumentar tamaño del texto'));
+      await tester.pumpAndSettle();
+      expect(harness.settings.readingSpacing, ReadingSpacing.wide);
+      expect(harness.settings.readingFontSize, 20);
+      expect(
+        harness.preferences.getString('settings.reading_spacing.v1'),
+        'wide',
+      );
+      await tester.tapAt(const Offset(8, 8));
+      await tester.pumpAndSettle();
+      expect(harness.history.position!.reference, anchor);
+      final text = tester.widget<Text>(
+        find.textContaining(
+          'Texto del versículo ${anchor.verse} con varias palabras',
+        ),
+      );
+      expect(text.style?.height, ReadingSpacing.wide.height);
+      expect(text.style?.fontSize, 20);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await disposeHarness(harness);
+    },
+  );
+
+  testWidgets(
     'marca capítulos desde lectura y permite desmarcarlos en ajustes',
     (tester) async {
       final harness = await pumpBibleApp(tester);
@@ -38,6 +85,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(harness.history.isCompleted(firstChapter), isTrue);
       expect(find.byTooltip('Marcar como no leído'), findsOneWidget);
+      expect(find.text('Marcado como leído'), findsOneWidget);
       await tester.tap(find.byIcon(Icons.settings_outlined).first);
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(find.text('Capítulos leídos'), 350);
@@ -53,20 +101,18 @@ void main() {
     },
   );
 
-  testWidgets('el botón al final del capítulo alterna el estado leído', (
+  testWidgets('el pie permite navegar sin repetir el botón de capítulo leído', (
     tester,
   ) async {
     final harness = await pumpBibleApp(tester);
-    final button = find.byKey(const ValueKey<String>('toggle-chapter-read'));
-    await tester.ensureVisible(button);
+    final next = find.widgetWithText(FilledButton, 'Capítulo 2');
+    await tester.ensureVisible(next);
     await tester.pumpAndSettle();
-    await tester.tap(button);
+    expect(find.text('Marcar capítulo como leído'), findsNothing);
+    expect(find.byTooltip('Marcar capítulo como leído'), findsOneWidget);
+    await tester.tap(next);
     await tester.pumpAndSettle();
-    expect(find.text('Capítulo leído'), findsOneWidget);
-    expect(harness.history.isCompleted(firstChapter), isTrue);
-    await tester.tap(button);
-    await tester.pumpAndSettle();
-    expect(harness.history.isCompleted(firstChapter), isFalse);
+    expect(harness.reading.reference?.chapter, 2);
     await tester.pumpWidget(const SizedBox.shrink());
     await disposeHarness(harness);
   });

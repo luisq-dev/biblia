@@ -18,6 +18,7 @@ class BibleLibrary extends ChangeNotifier {
   BibleSource _source = BibleSource.none;
   String? _errorMessage;
   bool _hasImportedData = false;
+  bool _disposed = false;
   Future<void>? _loading;
 
   BibleLibraryStatus get status => _status;
@@ -108,7 +109,7 @@ class BibleLibrary extends ChangeNotifier {
       } else {
         _hasImportedData = _source == BibleSource.imported;
       }
-      notifyListeners();
+      if (!_disposed) notifyListeners();
     }
   }
 
@@ -141,4 +142,10 @@ class BibleLibrary extends ChangeNotifier {
   }
 
   Future<void> reload() => load();
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
 }

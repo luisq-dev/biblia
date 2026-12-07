@@ -86,6 +86,22 @@ enum ReadingFont {
       values.firstWhere((font) => font.id == id, orElse: () => literata);
 }
 
+enum ReadingSpacing {
+  compact('Compacto', 1.4),
+  comfortable('Normal', 1.65),
+  wide('Amplio', 1.95);
+
+  const ReadingSpacing(this.label, this.height);
+
+  final String label;
+  final double height;
+
+  static ReadingSpacing fromId(String? id) => values.firstWhere(
+    (spacing) => spacing.name == id,
+    orElse: () => comfortable,
+  );
+}
+
 @immutable
 class ReadingFontTheme extends ThemeExtension<ReadingFontTheme> {
   const ReadingFontTheme(this.font);
@@ -403,14 +419,19 @@ abstract final class AppTheme {
 }
 
 abstract final class ReadingTypography {
-  static TextStyle body(BuildContext context, double fontSize, {Color? color}) {
+  static TextStyle body(
+    BuildContext context,
+    double fontSize, {
+    Color? color,
+    ReadingSpacing spacing = ReadingSpacing.comfortable,
+  }) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     return TextStyle(
       fontFamily:
           Theme.of(context).extension<ReadingFontTheme>()?.font.family ??
           ReadingFont.literata.family,
       fontSize: fontSize,
-      height: 1.65,
+      height: spacing.height,
       letterSpacing: 0.1,
       color: color ?? scheme.onSurface,
       fontVariations:

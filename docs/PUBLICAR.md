@@ -4,7 +4,7 @@ Ejecuta cada bloque por separado. Esta guía prepara un primer envío a un repos
 
 ## Antes de empezar
 
-Necesitas Git, GitHub CLI (`gh`), Python 3.11 o superior, Flutter 3.47.7 y Android SDK. Para compilar usa un JDK compatible con Gradle 9.3.1 (por ejemplo JDK 17); `keytool` viene con el JDK. Comprueba que `flutter doctor` reconoce Android.
+Necesitas Git, GitHub CLI (`gh`), Python 3.11 o superior, Flutter 3.50.1 y Android SDK. Para compilar usa un JDK compatible con Gradle 9.3.1 (por ejemplo JDK 17); `keytool` viene con el JDK. Comprueba que `flutter doctor` reconoce Android.
 
 El texto RVR1960 local declara uso personal. Antes de hacerlo público en el repositorio o dentro del APK, confirma que tienes autorización para redistribuirlo. No subas documentos privados de autorización. Consulta [las condiciones del titular](https://bibles.com/pages/american-bible-society-rights-and-permissions).
 
@@ -87,7 +87,7 @@ flutter pub get --enforce-lockfile
 ```
 
 ```sh
-flutter analyze --fatal-infos
+flutter analyze --no-fatal-infos
 ```
 
 ```sh

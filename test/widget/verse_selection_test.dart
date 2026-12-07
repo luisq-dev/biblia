@@ -202,6 +202,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Guardar'));
     await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, 'Sin categoría'));
+    await tester.pumpAndSettle();
     expect(harness.favorites.count, 2);
     expect(harness.favorites.isFavorite(first), isTrue);
     await tester.tap(find.text('Quitar'));

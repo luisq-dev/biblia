@@ -43,18 +43,18 @@ class LocalBibleRepository implements BibleRepository {
   Future<BibleLoadResult> load() async {
     if (await hasImportedData()) {
       final File file = await _importedFile();
-      final String text;
+      final BibleDataset dataset;
       try {
-        text = await file.readAsString();
+        dataset = await compute(
+          _loadImportedInBackground,
+          file.path,
+          debugLabel: 'bible-imported',
+        );
       } on FileSystemException catch (error) {
         throw BibleDataException(
           'No se pudo leer el texto bíblico importado.',
           details: error.message,
         );
-      }
-      final BibleDataset dataset;
-      try {
-        dataset = await _parse(text, origin: 'texto importado');
       } on BibleDataException catch (error) {
         throw BibleDataException(
           'El texto bíblico importado no es válido. Elimina la importación '
@@ -153,6 +153,12 @@ class LocalBibleRepository implements BibleRepository {
 
   static BibleDataset _parseInBackground((String, String) input) =>
       BibleDataParser.parse(input.$1, origin: input.$2);
+
+  static BibleDataset _loadImportedInBackground(String path) =>
+      BibleDataParser.parse(
+        File(path).readAsStringSync(),
+        origin: 'texto importado',
+      );
 
   static BibleDataset _decodeAndParse((Uint8List, String) input) =>
       BibleDataParser.parse(utf8.decode(input.$1), origin: input.$2);

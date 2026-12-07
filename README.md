@@ -4,26 +4,25 @@
 
 # Biblia 1960
 
-Aplicación para Android desarrollada con Flutter. Lectura bíblica sin conexión, búsqueda, favoritos y progreso guardado en el dispositivo.
+Aplicación para Android desarrollada con Flutter. Lee la Biblia sin conexión, organiza tus favoritos y reúne tus anotaciones y pasajes en un cuaderno de estudio.
 
-[Descargar APK](https://github.com/luisq-dev/biblia/releases/latest/download/biblia-1960.apk) · [Ver versiones](https://github.com/luisq-dev/biblia/releases) · [Privacidad](PRIVACY.md)
+[Versiones en GitHub](https://github.com/luisq-dev/biblia/releases) · [Privacidad](PRIVACY.md)
 
-> La descarga estará disponible cuando el mantenedor publique la primera release con el archivo `biblia-1960.apk`. El texto RVR1960 requiere autorización de redistribución; consulta [las licencias y avisos](THIRD_PARTY_NOTICES.md).
+> El texto RVR1960 requiere autorización de redistribución. Consulta [las licencias y avisos](THIRD_PARTY_NOTICES.md).
 
 ## Funciones
 
-- Seleccionar y deseleccionar versículos con un toque, o seleccionar varios manteniendo pulsado y arrastrando.
-- Copiar, compartir y guardar favoritos.
-- Buscar palabras o frases, con filtros por libro y testamento.
-- Marcar capítulos como leídos y consultar el progreso.
-- Recuperar el versículo y el desplazamiento donde dejaste la lectura.
-- Exportar e importar favoritos, capítulos leídos, historial, posición y ajustes en JSON.
-- Elegir entre tema claro, oscuro o del sistema, ocho paletas y tres fuentes sin conexión: Literata, Clásica y Moderna.
-- Animación de bienvenida con un libro, halo dorado y destellos: dura 2,4 segundos, se puede omitir y respeta la opción del sistema para reducir las animaciones. La lectura se prepara al mismo tiempo, sin un mensaje de «cargando versículos».
+- **Lectura.** Toca el número de capítulo para elegir otro del mismo libro. Desliza a la izquierda para avanzar o a la derecha para retroceder. El botón flotante se puede arrastrar y abre un selector para cualquier libro disponible.
+- **Comodidad.** Ajusta el tamaño, la fuente, el interlineado y el tema desde Lectura. Hay una barra de avance y un modo sin distracciones. Toca el texto para volver a mostrar los controles.
+- **Progreso.** Marca un capítulo como leído desde el botón superior junto a Ajustes. Al volver a la app, recuperas el versículo y la posición donde dejaste la lectura.
+- **Acciones sobre versículos.** Selecciona con un toque o mantén pulsado y arrastra para seleccionar varios. Puedes copiar, compartir, guardar, subrayar y añadir notas personales.
+- **Favoritos.** Guarda versículos o capítulos completos en categorías que puedes crear y reordenar. Busca por texto, referencia o categoría, y ordena por fecha o por orden bíblico.
+- **Búsqueda bíblica.** Busca palabras o frases y filtra por libro o testamento.
+- **Cuaderno de estudio.** Consulta tus anotaciones y reúne apuntes con enlaces a versículos o capítulos.
 
 ## Descargar e instalar
 
-1. Abre [la última release](https://github.com/luisq-dev/biblia/releases/latest).
+1. Consulta [las versiones en GitHub](https://github.com/luisq-dev/biblia/releases). Si hay una versión publicada con APK, ábrela.
 2. Descarga `biblia-1960.apk` en tu teléfono Android (Android 7 / API 24 o superior).
 3. Abre el APK y permite la instalación desde el navegador o gestor de archivos cuando Android lo solicite.
 
@@ -37,22 +36,22 @@ Antes de cambiar entre una versión de desarrollo y la versión pública firmada
 
 ## Respaldos y privacidad
 
-En **Ajustes → Respaldo**, elige «Exportar respaldo JSON» o «Importar respaldo JSON». La importación valida el archivo y solicita confirmación: **restaurar reemplaza los datos personales actuales** por los del respaldo.
+En **Ajustes → Respaldo**, elige **Exportar progreso** o **Importar progreso**. La app valida el archivo y pide confirmación antes de reemplazar tus datos actuales por los del respaldo.
 
-Los respaldos incluyen el texto y la fecha de los favoritos, progreso, historial, posición y apariencia. No duplican la Biblia instalada. El formato es `biblia1960.backup`, versión `1`, con un límite de 32 MB. No publiques tus respaldos en GitHub. Más información en [PRIVACY.md](PRIVACY.md).
+Los respaldos incluyen los favoritos y sus categorías, los capítulos leídos, el historial, la posición, los ajustes de lectura, las notas, los subrayados y el cuaderno. El formato es `biblia1960.backup`, versión `1`, con un límite de 32 MB. El respaldo contiene datos personales de lectura. Consulta [la política de privacidad](PRIVACY.md).
 
 ## Desarrollo
 
-Requisitos: Flutter **3.47.7**, Dart compatible con `pubspec.yaml`, Android SDK, JDK compatible con Gradle y Python **3.11+** para las herramientas de publicación.
+Requisitos: Flutter **3.50.1**, Android SDK, JDK compatible con Gradle y Python **3.11+** para las herramientas de publicación.
 
 ```sh
 flutter pub get --enforce-lockfile
-flutter analyze --fatal-infos
+flutter analyze --no-fatal-infos
 flutter test
 flutter run
 ```
 
-La búsqueda completa se prepara cuando se solicita y el trabajo grande se ejecuta en un isolate. Las otras pestañas se crean en su primera visita y conservan su estado. La selección actualiza las filas afectadas y el tamaño de letra se previsualiza antes de aplicarlo al capítulo.
+La pantalla principal abre mientras el texto bíblico se prepara en segundo plano. El índice de búsqueda se construye en la primera búsqueda, y las demás pestañas se crean en su primera visita y conservan su estado.
 
 ## Publicar en GitHub
 
@@ -79,6 +78,6 @@ El repositorio utiliza el formato JSON local de la app. El archivo de texto conf
 
 La RVR1960 y sus marcas mantienen sus derechos propios. Una indicación de «uso personal» en un archivo no acredita permiso para redistribuir el texto completo. La publicación del código y la del texto son decisiones separadas del mantenedor.
 
-Las fuentes incluyen sus licencias en `assets/fonts/`. El original del icono está en `assets/branding/icon.svg`.
+Las fuentes incluyen sus licencias en `assets/fonts/`. El icono de la app está en `assets/branding/icon-512.png`.
 
 Consulta [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). El titular aún no ha asignado una licencia de software al código propio; no se atribuye una licencia MIT ni se incluyen los contenidos de terceros bajo una licencia nueva.

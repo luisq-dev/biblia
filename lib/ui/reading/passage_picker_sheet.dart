@@ -10,9 +10,12 @@ import 'package:biblia/state/reading_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+enum PassagePickerMode { passage, currentBookChapter, anyChapter }
+
 Future<BibleReference?> showPassagePicker(
   BuildContext context, {
   required ReadingController reading,
+  PassagePickerMode mode = PassagePickerMode.passage,
 }) {
   return showModalBottomSheet<BibleReference>(
     context: context,
@@ -20,14 +23,19 @@ Future<BibleReference?> showPassagePicker(
     useSafeArea: true,
     showDragHandle: true,
     builder: (BuildContext sheetContext) =>
-        PassagePickerSheet(current: reading.reference),
+        PassagePickerSheet(current: reading.reference, mode: mode),
   );
 }
 
 class PassagePickerSheet extends StatefulWidget {
-  const PassagePickerSheet({super.key, this.current});
+  const PassagePickerSheet({
+    super.key,
+    this.current,
+    this.mode = PassagePickerMode.passage,
+  });
 
   final BibleReference? current;
+  final PassagePickerMode mode;
 
   @override
   State<PassagePickerSheet> createState() => _PassagePickerSheetState();
@@ -45,6 +53,9 @@ class _PassagePickerSheetState extends State<PassagePickerSheet>
   void initState() {
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
+    if (widget.mode != PassagePickerMode.passage) {
+      _selectedBookId = widget.current?.bookId;
+    }
   }
 
   @override
@@ -81,7 +92,9 @@ class _PassagePickerSheetState extends State<PassagePickerSheet>
               bookId: _selectedBookId,
               chapter: _selectedChapter,
               dataset: dataset,
-              onBack: (_selectedBookId != null || _selectedChapter != null)
+              onBack:
+                  _selectedBookId != null &&
+                      widget.mode != PassagePickerMode.currentBookChapter
                   ? _handleBack
                   : null,
             ),
@@ -155,6 +168,12 @@ class _PassagePickerSheetState extends State<PassagePickerSheet>
             ? widget.current?.chapter
             : null,
         onChapterSelected: (int chapter) {
+          if (widget.mode != PassagePickerMode.passage) {
+            Navigator.of(
+              context,
+            ).pop(BibleReference(bookId: _selectedBookId!, chapter: chapter));
+            return;
+          }
           setState(() {
             _selectedChapter = chapter;
           });

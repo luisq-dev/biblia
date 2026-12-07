@@ -1,16 +1,19 @@
 import 'dart:async';
 
 import 'package:biblia/app.dart';
+import 'package:biblia/data/bible_repository.dart';
 import 'package:biblia/data/favorites_repository.dart';
 import 'package:biblia/data/history_repository.dart';
 import 'package:biblia/data/local_bible_repository.dart';
 import 'package:biblia/data/preferences_repository.dart';
+import 'package:biblia/data/study_repository.dart';
 import 'package:biblia/state/bible_library.dart';
 import 'package:biblia/state/bible_search_controller.dart';
 import 'package:biblia/state/favorites_controller.dart';
 import 'package:biblia/state/history_controller.dart';
 import 'package:biblia/state/reading_controller.dart';
 import 'package:biblia/state/settings_controller.dart';
+import 'package:biblia/state/study_controller.dart';
 import 'package:biblia/ui/startup/app_startup.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -31,37 +34,47 @@ void main() {
   });
   unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
 
-  runApp(const AppStartup(loadApplication: _prepareApplication));
+  runApp(
+    AppStartup(
+      loadApplication: () => prepareApplication(LocalBibleRepository()),
+    ),
+  );
 }
 
-Future<Widget> _prepareApplication() async {
-  final Future<SharedPreferences> preferencesReady =
-      SharedPreferences.getInstance();
-  final BibleLibrary library = BibleLibrary(LocalBibleRepository());
-  final Future<void> libraryReady = library.load();
-  final SharedPreferences preferences = await preferencesReady;
-
-  final SettingsController settings = SettingsController(
-    PreferencesRepository(preferences),
-  );
-  final FavoritesController favorites = FavoritesController(
-    FavoritesRepository(preferences),
-  );
-  final HistoryController history = HistoryController(
-    HistoryRepository(preferences),
-  );
-  await libraryReady;
-  final ReadingController reading = ReadingController(library, history);
-  final BibleSearchController search = BibleSearchController(library);
+Future<Widget> prepareApplication(BibleRepository repository) async {
+  final preferences = await SharedPreferences.getInstance();
 
   return MultiProvider(
     providers: [
-      ChangeNotifierProvider<SettingsController>.value(value: settings),
-      ChangeNotifierProvider<FavoritesController>.value(value: favorites),
-      ChangeNotifierProvider<HistoryController>.value(value: history),
-      ChangeNotifierProvider<BibleLibrary>.value(value: library),
-      ChangeNotifierProvider<ReadingController>.value(value: reading),
-      ChangeNotifierProvider<BibleSearchController>.value(value: search),
+      ChangeNotifierProvider<SettingsController>(
+        create: (_) => SettingsController(PreferencesRepository(preferences)),
+      ),
+      ChangeNotifierProvider<FavoritesController>(
+        create: (_) => FavoritesController(FavoritesRepository(preferences)),
+      ),
+      ChangeNotifierProvider<StudyController>(
+        create: (_) => StudyController(StudyRepository(preferences)),
+      ),
+      ChangeNotifierProvider<HistoryController>(
+        create: (_) => HistoryController(HistoryRepository(preferences)),
+      ),
+      ChangeNotifierProvider<BibleLibrary>(
+        create: (_) {
+          final library = BibleLibrary(repository);
+          unawaited(library.load());
+          return library;
+        },
+      ),
+      ChangeNotifierProvider<ReadingController>(
+        create: (context) => ReadingController(
+          context.read<BibleLibrary>(),
+          context.read<HistoryController>(),
+        ),
+      ),
+      ChangeNotifierProvider<BibleSearchController>(
+        create: (context) =>
+            BibleSearchController(context.read<BibleLibrary>()),
+      ),
     ],
     child: const BibliaApp(),
   );
