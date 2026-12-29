@@ -47,8 +47,9 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
         : null;
     final terms = normalizeSearchText(_query.trim()).split(RegExp(r'\s+'));
     final visible = favorites.favorites.where((favorite) {
-      if (selected != null && (favorite.category ?? '') != selected)
+      if (selected != null && (favorite.category ?? '') != selected) {
         return false;
+      }
       if (_query.trim().isEmpty) return true;
       final abbreviation = BibleCatalog.displayAbbreviation(favorite.bookId);
       final shortReference =
@@ -73,6 +74,11 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: IconButton(
+          tooltip: 'Abrir menú',
+          onPressed: () => Scaffold.of(context).openDrawer(),
+          icon: const Icon(Icons.menu_rounded),
+        ),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
@@ -556,7 +562,7 @@ class _OfflineNotice extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
       decoration: BoxDecoration(
-        color: scheme.secondaryContainer.withValues(alpha: 0.6),
+        color: scheme.secondaryContainer,
         borderRadius: BorderRadius.circular(16),
       ),
       child: Row(

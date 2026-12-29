@@ -16,6 +16,14 @@ class PreferencesRepository {
   static const double maxFontSize = 30;
   static const double defaultFontSize = 19;
 
+  static const _amoledKey = 'settings.amoled.v1';
+  bool loadAmoled() => _preferences.getBool(_amoledKey) ?? false;
+  Future<void> saveAmoled(bool value) async {
+    if (!await _preferences.setBool(_amoledKey, value)) {
+      throw StateError('No se pudo guardar el modo AMOLED.');
+    }
+  }
+
   ThemeMode loadThemeMode() {
     return switch (_preferences.getString(_themeModeKey)) {
       'light' => ThemeMode.light,

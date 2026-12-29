@@ -35,6 +35,7 @@ void main() {
     'ajusta la lectura a mitad del capítulo y conserva el versículo',
     (tester) async {
       final harness = await pumpBibleApp(tester, result: longChapter());
+      expect(find.textContaining('Texto del versículo 40 '), findsNothing);
       final progress = find.byWidgetPredicate(
         (widget) =>
             widget is LinearProgressIndicator &&
@@ -92,7 +93,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Capítulos leídos'));
       await tester.pumpAndSettle();
-      expect(find.text('Génesis 1'), findsOneWidget);
+      expect(find.text('Génesis'), findsOneWidget);
       await tester.tap(find.byTooltip('Marcar como no leído'));
       await tester.pumpAndSettle();
       expect(harness.history.completedChapters, isEmpty);
@@ -106,7 +107,11 @@ void main() {
   ) async {
     final harness = await pumpBibleApp(tester);
     final next = find.widgetWithText(FilledButton, 'Capítulo 2');
-    await tester.ensureVisible(next);
+    await tester.scrollUntilVisible(
+      next,
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.pumpAndSettle();
     expect(find.text('Marcar capítulo como leído'), findsNothing);
     expect(find.byTooltip('Marcar capítulo como leído'), findsOneWidget);
@@ -123,7 +128,7 @@ void main() {
       final result = longChapter();
       var harness = await pumpBibleApp(tester, result: result);
       await tester.drag(
-        find.byType(SingleChildScrollView).first,
+        find.byType(CustomScrollView).first,
         const Offset(0, -950),
       );
       await tester.pumpAndSettle();

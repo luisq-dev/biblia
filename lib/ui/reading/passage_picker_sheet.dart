@@ -8,6 +8,8 @@ import 'package:biblia/state/bible_library.dart';
 import 'package:biblia/state/history_controller.dart';
 import 'package:biblia/state/reading_controller.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:biblia/data/models/passage_group.dart';
 import 'package:provider/provider.dart';
 
 enum PassagePickerMode { passage, currentBookChapter, anyChapter }
@@ -27,13 +29,37 @@ Future<BibleReference?> showPassagePicker(
   );
 }
 
+Future<List<BibleReference>?> showStudyPicker(
+  BuildContext context, {
+  required List<BibleReference> initial,
+  required Set<BibleReference> existing,
+  required int limit,
+}) => showModalBottomSheet<List<BibleReference>>(
+  context: context,
+  isScrollControlled: true,
+  useSafeArea: true,
+  showDragHandle: true,
+  builder: (_) => PassagePickerSheet(
+    current: initial.firstOrNull,
+    studyInitial: initial,
+    existing: existing,
+    limit: limit,
+  ),
+);
+
 class PassagePickerSheet extends StatefulWidget {
   const PassagePickerSheet({
     super.key,
     this.current,
+    this.studyInitial,
+    this.existing = const {},
+    this.limit = 0,
     this.mode = PassagePickerMode.passage,
   });
 
+  final List<BibleReference>? studyInitial;
+  final Set<BibleReference> existing;
+  final int limit;
   final BibleReference? current;
   final PassagePickerMode mode;
 
@@ -53,6 +79,10 @@ class _PassagePickerSheetState extends State<PassagePickerSheet>
   void initState() {
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
+    if (widget.studyInitial?.isNotEmpty == true) {
+      _selectedBookId = widget.current?.bookId;
+      _selectedChapter = widget.current?.chapter;
+    }
     if (widget.mode != PassagePickerMode.passage) {
       _selectedBookId = widget.current?.bookId;
     }
@@ -154,56 +184,72 @@ class _PassagePickerSheetState extends State<PassagePickerSheet>
           });
         },
         onRecentSelected: (BibleReference reference) {
-          Navigator.of(context).pop(reference);
-        },
-      );
-    }
-
-    if (_selectedChapter == null) {
-      return _ChaptersView(
-        key: ValueKey<String>('chapters-$_selectedBookId'),
-        bookId: _selectedBookId!,
-        dataset: dataset,
-        selectedChapter: widget.current?.bookId == _selectedBookId
-            ? widget.current?.chapter
-            : null,
-        onChapterSelected: (int chapter) {
-          if (widget.mode != PassagePickerMode.passage) {
-            Navigator.of(
-              context,
-            ).pop(BibleReference(bookId: _selectedBookId!, chapter: chapter));
-            return;
+          if (widget.studyInitial != null) {
+            setState(() {
+              _selectedBookId = reference.bookId;
+              _selectedChapter = reference.chapter;
+            });
+          } else {
+            Navigator.of(context).pop(reference);
           }
-          setState(() {
-            _selectedChapter = chapter;
-          });
         },
       );
     }
 
-    return _VersesView(
-      key: ValueKey<String>('verses-$_selectedBookId-$_selectedChapter'),
-      bookId: _selectedBookId!,
-      chapterNumber: _selectedChapter!,
-      dataset: dataset,
-      selectedVerse:
-          (widget.current?.bookId == _selectedBookId &&
-              widget.current?.chapter == _selectedChapter)
+    final id = _selectedBookId!;
+    final number = _selectedChapter;
+    final book = dataset.bookContent(id);
+    if (book == null) return const _NoTextMessage();
+    if (number == null) {
+      return _NumberGrid(
+        key: ValueKey('chapters-$id'),
+        numbers: book.chapterNumbers,
+        title: 'Capítulos de ${BibleCatalog.displayName(id)}',
+        current: widget.current?.bookId == id ? widget.current?.chapter : null,
+        completed: (n) =>
+            history.isCompleted(BibleReference(bookId: id, chapter: n)),
+        onPick: (n) {
+          FocusScope.of(context).unfocus();
+          if (widget.mode != PassagePickerMode.passage) {
+            Navigator.of(context).pop(BibleReference(bookId: id, chapter: n));
+          } else {
+            setState(() => _selectedChapter = n);
+          }
+        },
+      );
+    }
+    final ref = BibleReference(bookId: id, chapter: number);
+    final chapter = book.chapter(number);
+    if (chapter == null) return const _NoTextMessage();
+    final multi = widget.studyInitial != null;
+    final initial = widget.studyInitial
+        ?.where((r) => r.chapterReference() == ref && r.isVerse)
+        .map((r) => r.verse!)
+        .toSet();
+    return _NumberGrid(
+      key: ValueKey('verses-$id-$number'),
+      numbers: [for (final verse in chapter.verses) verse.number],
+      title: multi
+          ? 'Selecciona uno o varios versículos'
+          : 'O elige un versículo para ir a él:',
+      chapter: ref,
+      current: widget.current?.chapterReference() == ref
           ? widget.current?.verse
           : null,
-      onVerseSelected: (int verse) {
-        Navigator.of(context).pop(
-          BibleReference(
-            bookId: _selectedBookId!,
-            chapter: _selectedChapter!,
-            verse: verse,
-          ),
-        );
-      },
-      onFullChapterSelected: () {
-        Navigator.of(context).pop(
-          BibleReference(bookId: _selectedBookId!, chapter: _selectedChapter!),
-        );
+      initial: initial,
+      canAdd: (selection) =>
+          widget.existing.union(selection.map(ref.withVerse).toSet()).length <=
+          widget.limit,
+      onConfirm: (selection) =>
+          Navigator.of(context)
+              .pop([for (final n in selection) ref.withVerse(n)]),
+      onPick: (n) => Navigator.of(context).pop(ref.withVerse(n)),
+      onChapter: () {
+        if (multi) {
+          Navigator.of(context).pop([ref]);
+        } else {
+          Navigator.of(context).pop(ref);
+        }
       },
     );
   }
@@ -234,9 +280,7 @@ class _SheetHeader extends StatelessWidget {
       final BibleChapter? ch = dataset?.chapter(book.id, chapter!);
       final int vCount = ch?.verseCount ?? 0;
       title = '${book.name} $chapter';
-      subtitle = vCount > 0
-          ? '$vCount versículos · Selecciona un versículo'
-          : 'Capítulo $chapter';
+      subtitle = vCount > 0 ? '$vCount versículos' : 'Capítulo $chapter';
     } else if (book != null) {
       title = book.name;
       subtitle = '${book.testament.label} · ${book.chapterCount} capítulos';
@@ -588,203 +632,195 @@ class _BookTile extends StatelessWidget {
   }
 }
 
-class _ChaptersView extends StatelessWidget {
-  const _ChaptersView({
+class _NumberGrid extends StatefulWidget {
+  const _NumberGrid({
     super.key,
-    required this.bookId,
-    required this.dataset,
-    required this.selectedChapter,
-    required this.onChapterSelected,
+    required this.numbers,
+    required this.title,
+    required this.onPick,
+    this.chapter,
+    this.current,
+    this.initial,
+    this.completed,
+    this.onChapter,
+    this.canAdd,
+    this.onConfirm,
   });
-
-  final String bookId;
-  final BibleDataset dataset;
-  final int? selectedChapter;
-  final ValueChanged<int> onChapterSelected;
-
+  final List<int> numbers;
+  final String title;
+  final BibleReference? chapter;
+  final int? current;
+  final Set<int>? initial;
+  final bool Function(int)? completed;
+  final ValueChanged<int> onPick;
+  final VoidCallback? onChapter;
+  final bool Function(Set<int>)? canAdd;
+  final ValueChanged<Set<int>>? onConfirm;
   @override
-  Widget build(BuildContext context) {
-    final HistoryController history = context.watch<HistoryController>();
-    final BibleBook? book = BibleCatalog.byId(bookId);
-    final BibleBookContent? content = dataset.bookContent(bookId);
-    final List<int> chapters = content?.chapterNumbers ?? const <int>[];
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-
-    return LayoutBuilder(
-      builder: (BuildContext context, BoxConstraints constraints) {
-        final int columns = (constraints.maxWidth / 64).floor().clamp(4, 8);
-
-        return CustomScrollView(
-          slivers: <Widget>[
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-              sliver: SliverToBoxAdapter(
-                child: Row(
-                  children: <Widget>[
-                    Icon(
-                      Icons.format_list_numbered_rounded,
-                      size: 20,
-                      color: scheme.primary,
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      'Capítulos de ${book?.name ?? ''}',
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        color: scheme.onSurface,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            SliverPadding(
-              padding: EdgeInsets.fromLTRB(
-                20,
-                10,
-                20,
-                24 + MediaQuery.paddingOf(context).bottom,
-              ),
-              sliver: SliverGrid(
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: columns,
-                  mainAxisSpacing: 10,
-                  crossAxisSpacing: 10,
-                  childAspectRatio: 1,
-                ),
-                delegate: SliverChildBuilderDelegate((
-                  BuildContext context,
-                  int index,
-                ) {
-                  final int chapter = chapters[index];
-                  final bool selected = chapter == selectedChapter;
-                  return _GridCell(
-                    number: chapter,
-                    selected: selected,
-                    completed: history.isCompleted(
-                      BibleReference(bookId: bookId, chapter: chapter),
-                    ),
-                    onTap: () => onChapterSelected(chapter),
-                  );
-                }, childCount: chapters.length),
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
+  State<_NumberGrid> createState() => _NumberGridState();
 }
 
-class _VersesView extends StatelessWidget {
-  const _VersesView({
-    super.key,
-    required this.bookId,
-    required this.chapterNumber,
-    required this.dataset,
-    required this.selectedVerse,
-    required this.onVerseSelected,
-    required this.onFullChapterSelected,
-  });
+class _NumberGridState extends State<_NumberGrid> {
+  final _query = TextEditingController();
+  late final _selection = {...?widget.initial};
+  @override
+  void dispose() {
+    _query.dispose();
+    super.dispose();
+  }
 
-  final String bookId;
-  final int chapterNumber;
-  final BibleDataset dataset;
-  final int? selectedVerse;
-  final ValueChanged<int> onVerseSelected;
-  final VoidCallback onFullChapterSelected;
+  void _pick(int n) {
+    if (widget.initial == null) {
+      widget.onPick(n);
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    setState(() {
+      if (!_selection.remove(n)) _selection.add(n);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
-    final BibleBook? book = BibleCatalog.byId(bookId);
-    final BibleChapter? chapter = dataset.chapter(bookId, chapterNumber);
-    final List<Verse> verses = chapter?.verses ?? const <Verse>[];
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-
-    return LayoutBuilder(
-      builder: (BuildContext context, BoxConstraints constraints) {
-        final int columns = (constraints.maxWidth / 64).floor().clamp(4, 8);
-
-        return CustomScrollView(
-          slivers: <Widget>[
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 14, 20, 10),
-              sliver: SliverToBoxAdapter(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    FilledButton.tonalIcon(
-                      onPressed: onFullChapterSelected,
-                      icon: const Icon(Icons.auto_stories_rounded, size: 20),
-                      label: Text(
-                        'Leer ${book?.name ?? ''} $chapterNumber completo',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+    final chapter = widget.chapter;
+    final multi = widget.initial != null;
+    final query = _query.text;
+    final numbers = query.isEmpty
+        ? widget.numbers
+        : widget.numbers.where((n) => n.toString().startsWith(query)).toList();
+    final valid = !multi || widget.canAdd!(_selection);
+    final compact = MediaQuery.viewInsetsOf(context).bottom > 0;
+    return SafeArea(
+      top: false,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 6),
+            child: TextField(
+              controller: _query,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              textInputAction: TextInputAction.search,
+              decoration: InputDecoration(
+                hintText: chapter == null
+                    ? 'Buscar capítulo'
+                    : 'Buscar versículo',
+                prefixIcon: const Icon(Icons.search_rounded),
+                suffixIcon: query.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: 'Borrar filtro',
+                        icon: const Icon(Icons.close_rounded),
+                        onPressed: () => setState(_query.clear),
                       ),
-                      style: FilledButton.styleFrom(
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 14,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    Row(
-                      children: <Widget>[
-                        Icon(
-                          Icons.touch_app_rounded,
-                          size: 18,
-                          color: scheme.primary,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          'O elige un versículo para ir a él:',
-                          style: Theme.of(context).textTheme.titleSmall
-                              ?.copyWith(
-                                color: scheme.onSurfaceVariant,
-                                fontWeight: FontWeight.w600,
+              ),
+              onChanged: (_) => setState(() {}),
+              onSubmitted: (value) {
+                final n = int.tryParse(value);
+                if (n != null && widget.numbers.contains(n)) _pick(n);
+              },
+            ),
+          ),
+          Expanded(
+            child: CustomScrollView(
+              key: ValueKey(query),
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              slivers: [
+                if (!compact)
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                    sliver: SliverToBoxAdapter(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (chapter != null) ...[
+                            FilledButton.tonalIcon(
+                              onPressed: widget.onChapter,
+                              icon: const Icon(
+                                Icons.auto_stories_outlined,
+                                size: 20,
                               ),
-                        ),
-                      ],
+                              label: Text(
+                                "${multi ? 'Añadir' : 'Leer'} ${chapter.chapterLabel} completo",
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                          ],
+                          Text(
+                            widget.title,
+                            style: Theme.of(context).textTheme.titleSmall,
+                          ),
+                        ],
+                      ),
                     ),
-                  ],
-                ),
+                  ),
+                if (numbers.isEmpty)
+                  const SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.all(20),
+                      child: Text('No hay coincidencias para ese número.'),
+                    ),
+                  )
+                else
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(20, 6, 20, 20),
+                    sliver: SliverGrid.builder(
+                      gridDelegate:
+                          const SliverGridDelegateWithMaxCrossAxisExtent(
+                            maxCrossAxisExtent: 70,
+                            mainAxisExtent: 52,
+                            crossAxisSpacing: 8,
+                            mainAxisSpacing: 8,
+                          ),
+                      itemCount: numbers.length,
+                      itemBuilder: (_, i) {
+                        final n = numbers[i];
+                        final selected = multi
+                            ? _selection.contains(n)
+                            : widget.current == n;
+                        return Semantics(
+                          selected: selected,
+                          child: _GridCell(
+                            number: n,
+                            selected: selected,
+                            completed: widget.completed?.call(n) ?? false,
+                            onTap: () => _pick(n),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          if (multi && _selection.isNotEmpty && !compact)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 6, 20, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      valid
+                          ? '${chapter!.chapterLabel}:${formatNumbers(_selection)}'
+                          : 'Superas el límite de la entrada.',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton(
+                    onPressed: valid
+                        ? () => widget.onConfirm!(_selection)
+                        : null,
+                    child: const Text('Confirmar'),
+                  ),
+                ],
               ),
             ),
-            SliverPadding(
-              padding: EdgeInsets.fromLTRB(
-                20,
-                6,
-                20,
-                24 + MediaQuery.paddingOf(context).bottom,
-              ),
-              sliver: SliverGrid(
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: columns,
-                  mainAxisSpacing: 10,
-                  crossAxisSpacing: 10,
-                  childAspectRatio: 1,
-                ),
-                delegate: SliverChildBuilderDelegate((
-                  BuildContext context,
-                  int index,
-                ) {
-                  final int verseNumber = verses[index].number;
-                  final bool selected = verseNumber == selectedVerse;
-                  return _GridCell(
-                    number: verseNumber,
-                    selected: selected,
-                    onTap: () => onVerseSelected(verseNumber),
-                  );
-                }, childCount: verses.length),
-              ),
-            ),
-          ],
-        );
-      },
+        ],
+      ),
     );
   }
 }

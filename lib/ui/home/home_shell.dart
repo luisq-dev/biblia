@@ -1,3 +1,4 @@
+import 'package:biblia/ui/home/library_menu.dart';
 import 'package:biblia/data/models/bible_reference.dart';
 import 'package:biblia/state/reading_controller.dart';
 import 'package:biblia/ui/favorites/favorites_screen.dart';
@@ -15,9 +16,24 @@ class HomeShell extends StatefulWidget {
 }
 
 class _HomeShellState extends State<HomeShell> {
+  static const _sections = [
+    (Icons.menu_book_outlined, 'Lectura'),
+    (Icons.search_rounded, 'Buscar'),
+    (Icons.bookmark_border_rounded, 'Favoritos'),
+    (Icons.edit_note_outlined, 'Cuaderno'),
+  ];
   int _selectedIndex = 0;
   final Set<int> _visitedTabs = <int>{0};
   bool _focusReading = false;
+
+  void _select(int index) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    if (_selectedIndex == index) return;
+    setState(() {
+      _visitedTabs.add(index);
+      _selectedIndex = index;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -32,6 +48,16 @@ class _HomeShellState extends State<HomeShell> {
         }
       },
       child: Scaffold(
+        drawerEnableOpenDragGesture: false,
+        drawer: _focusReading
+            ? null
+            : LibraryMenu(
+                focus: () {
+                  _select(0);
+                  setState(() => _focusReading = true);
+                },
+                open: _openReference,
+              ),
         body: IndexedStack(
           index: _selectedIndex,
           children: <Widget>[
@@ -56,46 +82,58 @@ class _HomeShellState extends State<HomeShell> {
         ),
         bottomNavigationBar: _focusReading
             ? null
-            : NavigationBar(
-                selectedIndex: _selectedIndex,
-                onDestinationSelected: (int index) {
-                  FocusManager.instance.primaryFocus?.unfocus();
-                  if (_selectedIndex == index) return;
-                  setState(() {
-                    _visitedTabs.add(index);
-                    _selectedIndex = index;
-                  });
-                },
-                destinations: const <NavigationDestination>[
-                  NavigationDestination(
-                    icon: Icon(Icons.menu_book_outlined),
-                    selectedIcon: Icon(Icons.menu_book_rounded),
-                    label: 'Lectura',
+            : SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(34),
+                    child: NavigationBar(
+                      animationDuration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : const Duration(milliseconds: 240),
+                      selectedIndex: _selectedIndex,
+                      onDestinationSelected: _select,
+                      destinations: [
+                        for (final (index, section) in _sections.indexed)
+                          NavigationDestination(
+                            icon: AnimatedScale(
+                              scale: index == _selectedIndex ? 1.16 : 1,
+                              duration: MediaQuery.disableAnimationsOf(context)
+                                  ? Duration.zero
+                                  : const Duration(milliseconds: 240),
+                              curve: Curves.easeOutBack,
+                              child: AnimatedSlide(
+                                offset: index == _selectedIndex
+                                    ? const Offset(0, -0.06)
+                                    : Offset.zero,
+                                duration:
+                                    MediaQuery.disableAnimationsOf(context)
+                                    ? Duration.zero
+                                    : const Duration(milliseconds: 200),
+                                curve: Curves.easeOutCubic,
+                                child: Icon(section.$1),
+                              ),
+                            ),
+
+                            label: section.$2,
+                          ),
+                      ],
+                    ),
                   ),
-                  NavigationDestination(
-                    icon: Icon(Icons.search_rounded),
-                    selectedIcon: Icon(Icons.manage_search_rounded),
-                    label: 'Buscar',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.bookmark_border_rounded),
-                    selectedIcon: Icon(Icons.bookmark_rounded),
-                    label: 'Favoritos',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.edit_note_outlined),
-                    selectedIcon: Icon(Icons.edit_note_rounded),
-                    label: 'Cuaderno',
-                  ),
-                ],
+                ),
               ),
       ),
     );
   }
 
-  void _openReference(BibleReference reference) {
+  void _openReference(
+    BibleReference reference, {
+    Iterable<int> additionalVerses = const [],
+  }) {
+    if (!mounted) return;
     final ReadingController reading = context.read<ReadingController>();
-    if (!reading.openReference(reference)) {
+    if (!reading.openReference(reference, additionalVerses: additionalVerses)) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(

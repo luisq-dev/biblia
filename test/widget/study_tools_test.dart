@@ -134,7 +134,14 @@ void main() {
       );
       await tester.tap(find.byTooltip('Más acciones'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Orden bíblico'));
+      await tester.tap(
+        find.ancestor(
+          of: find.text('Orden bíblico'),
+          matching: find.byWidgetPredicate(
+            (widget) => widget is CheckedPopupMenuItem,
+          ),
+        ),
+      );
       await tester.pumpAndSettle();
       expect(
         tester.getTopLeft(find.text('Génesis 1:1')).dy,

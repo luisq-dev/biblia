@@ -152,8 +152,12 @@ void main() {
     ) async {
       final AppHarness harness = await pumpBibleApp(tester);
 
-      final Finder nextChapter = find.text('Capítulo 2').last;
-      await tester.ensureVisible(nextChapter);
+      final Finder nextChapter = find.text('Capítulo 2');
+      await tester.scrollUntilVisible(
+        nextChapter,
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.pumpAndSettle();
       await tester.tap(nextChapter);
       await tester.pumpAndSettle();

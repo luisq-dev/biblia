@@ -22,6 +22,7 @@ class BackupService {
   UserBackup snapshot() => UserBackup(
     settings: BackupSettings(
       themeMode: settings.themeMode,
+      amoled: settings.amoled,
       palette: settings.colorPalette,
       font: settings.readingFont,
       fontSize: settings.readingFontSize,
@@ -50,6 +51,7 @@ class BackupService {
       backup.favorites,
       categoryOrder: backup.favoriteCategories,
     );
+    await settings.setAmoled(backup.settings.amoled);
     await settings.setThemeMode(backup.settings.themeMode);
     await settings.setColorPalette(backup.settings.palette);
     await settings.setReadingFont(backup.settings.font);

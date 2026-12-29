@@ -25,7 +25,8 @@ class _AppStartupState extends State<AppStartup> {
       final application = await widget.loadApplication();
       if (!mounted) return;
       setState(() => _application = application);
-    } catch (_) {
+    } catch (error, stack) {
+      debugPrint('Error al iniciar la biblioteca: $error\n$stack');
       if (mounted) setState(() => _failed = true);
     }
   }

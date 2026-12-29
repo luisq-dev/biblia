@@ -1,3 +1,5 @@
+import 'package:biblia/data/models/passage_group.dart';
+
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -7,7 +9,6 @@ import 'package:biblia/data/models/bible_book.dart';
 import 'package:biblia/data/models/bible_content.dart';
 import 'package:biblia/data/models/bible_dataset.dart';
 import 'package:biblia/data/models/bible_reference.dart';
-import 'package:biblia/data/models/favorite_passage.dart';
 import 'package:biblia/data/models/reading_progress.dart';
 import 'package:biblia/data/models/study_data.dart';
 import 'package:biblia/state/history_controller.dart';
@@ -108,17 +109,12 @@ class ReadingScreen extends StatelessWidget {
                     dataset: library.dataset!,
                     reference: reference,
                     chapter: chapter,
-                    highlightedVerse: reading.highlightedVerse,
+                    highlightedVerses: reading.highlightedVerses,
                     resumePosition: reading.resumePosition,
                     navigationRevision: reading.navigationRevision,
                     fontSize: settings.readingFontSize,
                     spacing: settings.readingSpacing,
                     source: library.source,
-                    favoriteKeys: context
-                        .watch<FavoritesController>()
-                        .favorites
-                        .map((FavoritePassage favorite) => favorite.id)
-                        .toSet(),
                     previous: reading.previousReference,
                     next: reading.nextReference,
                     onPrevious: reading.goToPreviousChapter,
@@ -149,8 +145,10 @@ class ReadingScreen extends StatelessWidget {
   ) {
     final BibleReference? reference = reading.reference;
     final BibleChapter? chapter = reading.currentChapter;
-    final history = context.watch<HistoryController>();
-    final isCompleted = reference != null && history.isCompleted(reference);
+    final history = context.read<HistoryController>();
+    final isCompleted = context.select<HistoryController, bool>(
+      (state) => reference != null && state.isCompleted(reference),
+    );
     final String title = reference?.chapterLabel ?? 'Biblia';
     final String subtitle = library.dataset?.translation.isDemo == true
         ? 'Demostración · sin texto bíblico'
@@ -158,46 +156,49 @@ class ReadingScreen extends StatelessWidget {
 
     return AppBar(
       leading: IconButton(
-        tooltip: 'Elegir libro y capítulo',
-        onPressed: library.hasData ? () => _openPicker(context, reading) : null,
-        icon: const Icon(Icons.menu_book_outlined),
+        tooltip: 'Abrir menú',
+        onPressed: () => Scaffold.of(context).openDrawer(),
+        icon: const Icon(Icons.menu_rounded),
       ),
-      title: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: library.hasData ? () => _openPicker(context, reading) : null,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Flexible(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                    Text(
-                      subtitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      title: Tooltip(
+        message: 'Elegir libro y capítulo',
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: library.hasData ? () => _openPicker(context, reading) : null,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Flexible(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleLarge,
                       ),
-                    ),
-                  ],
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              if (library.hasData)
-                const Padding(
-                  padding: EdgeInsets.only(left: 4),
-                  child: Icon(Icons.expand_more_rounded, size: 20),
-                ),
-            ],
+                if (library.hasData)
+                  const Padding(
+                    padding: EdgeInsets.only(left: 4),
+                    child: Icon(Icons.expand_more_rounded, size: 20),
+                  ),
+              ],
+            ),
           ),
         ),
       ),
@@ -284,13 +285,13 @@ class _ReadingBody extends StatefulWidget {
     required this.dataset,
     required this.reference,
     required this.chapter,
-    required this.highlightedVerse,
+    required this.highlightedVerses,
     required this.resumePosition,
     required this.navigationRevision,
     required this.fontSize,
     required this.spacing,
     required this.source,
-    required this.favoriteKeys,
+
     required this.previous,
     required this.next,
     required this.onPrevious,
@@ -305,13 +306,14 @@ class _ReadingBody extends StatefulWidget {
   final BibleDataset dataset;
   final BibleReference reference;
   final BibleChapter chapter;
-  final int? highlightedVerse;
+  final Set<int> highlightedVerses;
+  int? get highlightedVerse => highlightedVerses.firstOrNull;
   final ReadingPosition? resumePosition;
   final int navigationRevision;
   final double fontSize;
   final ReadingSpacing spacing;
   final BibleSource source;
-  final Set<String> favoriteKeys;
+
   final BibleReference? previous;
   final BibleReference? next;
   final bool Function() onPrevious;
@@ -365,7 +367,9 @@ class _ReadingBodyState extends State<_ReadingBody>
   @override
   void didUpdateWidget(covariant _ReadingBody oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!widget.focusMode) _zoomSize = null;
     final bool chapterChanged =
+        !identical(oldWidget.chapter, widget.chapter) ||
         oldWidget.reference.bookId != widget.reference.bookId ||
         oldWidget.reference.chapter != widget.reference.chapter;
 
@@ -393,14 +397,65 @@ class _ReadingBodyState extends State<_ReadingBody>
     }
   }
 
+  double? _zoomSize;
+  final _touches = <int, Offset>{};
+  bool _multiTouch = false;
+  double _initialSpan = 0;
+  double _initialSize = 0;
+  bool _zooming = false;
+
+  double get _span => (_touches.values.first - _touches.values.last).distance;
+
+  void _touchDown(PointerDownEvent event) {
+    _touches[event.pointer] = event.position;
+    if (_touches.length == 1) _multiTouch = false;
+    if (_touches.length != 2) return;
+    _multiTouch = true;
+    _endDrag();
+    _initialSpan = _span;
+    _initialSize = _zoomSize ?? widget.fontSize;
+    _zooming = false;
+  }
+
+  void _touchMove(PointerMoveEvent event) {
+    if (!_touches.containsKey(event.pointer)) return;
+    _touches[event.pointer] = event.position;
+    if (_touches.length != 2 || _initialSpan < 1) return;
+    final distance = _span;
+    if (!_zooming) {
+      if ((distance - _initialSpan).abs() < 14) return;
+      if (!widget.focusMode && distance < _initialSpan) return;
+      _zooming = true;
+      if (!widget.focusMode) widget.onToggleFocus();
+    }
+    final size = (_initialSize * distance / _initialSpan)
+        .clamp(15.0, 42.0)
+        .roundToDouble();
+    if (size != _zoomSize) setState(() => _zoomSize = size);
+  }
+
+  void _touchEnd(PointerEvent event) {
+    _touches.remove(event.pointer);
+    if (_touches.length < 2) _zooming = false;
+  }
+
+  void _tapInFocus() {
+    if (!_multiTouch) widget.onToggleFocus();
+  }
+
+  bool _measureForJump = false;
   void _scheduleScroll({ReadingPosition? anchor}) {
+    _measureForJump =
+        widget.highlightedVerse != null ||
+        (anchor ?? widget.resumePosition)?.reference.verse != null;
     _restoringScroll = true;
     final int revision = widget.navigationRevision;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted ||
           revision != widget.navigationRevision ||
-          !_scrollController.hasClients)
+          !_scrollController.hasClients) {
         return;
+      }
       final int? target = anchor == null ? widget.highlightedVerse : null;
       final ReadingPosition? saved = anchor ?? widget.resumePosition;
       final BuildContext? targetContext = _verseKeys[target]?.currentContext;
@@ -434,6 +489,7 @@ class _ReadingBodyState extends State<_ReadingBody>
       }
       if (!mounted || revision != widget.navigationRevision) return;
       _restoringScroll = false;
+      if (_measureForJump) setState(() => _measureForJump = false);
       _queueSavePosition();
       _queueChapterProgress();
     });
@@ -536,203 +592,260 @@ class _ReadingBodyState extends State<_ReadingBody>
           onAdjust: widget.focusMode ? null : _openReadingControls,
         ),
         Expanded(
-          child: _ChapterNavigation(
-            onChooseChapter: widget.focusMode
-                ? null
-                : widget.onChooseAnyChapter,
-            onReadingTap: widget.focusMode ? widget.onToggleFocus : null,
-            onPrevious: widget.onPrevious,
-            onNext: widget.onNext,
-            child: NotificationListener<Notification>(
-              onNotification: (notification) {
-                if (notification is ScrollEndNotification &&
-                    notification.depth == 0) {
-                  _queueSavePosition();
-                } else if (notification is ScrollMetricsNotification &&
-                    notification.depth == 0) {
-                  _queueChapterProgress();
-                }
-                return false;
+          child: Listener(
+            onPointerDown: _touchDown,
+            onPointerMove: _touchMove,
+            onPointerUp: _touchEnd,
+            onPointerCancel: _touchEnd,
+            child: _ChapterNavigation(
+              onChooseChapter: widget.focusMode
+                  ? null
+                  : widget.onChooseAnyChapter,
+              onReadingTap: widget.focusMode ? _tapInFocus : null,
+              onPrevious: () {
+                if (!_multiTouch) widget.onPrevious();
               },
-              child: Scrollbar(
-                key: _viewportKey,
-                controller: _scrollController,
-                child: SingleChildScrollView(
+              onNext: () {
+                if (!_multiTouch) widget.onNext();
+              },
+              child: NotificationListener<Notification>(
+                onNotification: (notification) {
+                  if (notification is ScrollEndNotification &&
+                      notification.depth == 0) {
+                    _queueSavePosition();
+                  } else if (notification is ScrollMetricsNotification &&
+                      notification.depth == 0) {
+                    _queueChapterProgress();
+                  }
+                  return false;
+                },
+                child: Scrollbar(
+                  key: _viewportKey,
                   controller: _scrollController,
-                  padding: EdgeInsets.only(
-                    top: 12,
-                    bottom: 84 + MediaQuery.paddingOf(context).bottom,
-                  ),
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 720),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: <Widget>[
-                          if (!widget.focusMode &&
-                              (showDemoBanner || showPartialBanner))
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(24, 6, 24, 10),
-                              child: showDemoBanner
-                                  ? DemoDataBanner(
-                                      onOpenSettings: widget.onOpenSettings,
-                                    )
-                                  : PartialDataBanner(
-                                      bookCount:
-                                          widget.dataset.translation.bookCount,
-                                      chapterCount: widget
-                                          .dataset
-                                          .translation
-                                          .chapterCount,
-                                      onOpenSettings: widget.onOpenSettings,
-                                    ),
-                            ),
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(28, 10, 28, 18),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: <Widget>[
-                                Text(
-                                  book?.testament.label.toUpperCase() ?? '',
-                                  style: Theme.of(context).textTheme.labelMedium
-                                      ?.copyWith(
-                                        color: scheme.primary,
-                                        fontWeight: FontWeight.w700,
-                                        letterSpacing: 1.2,
-                                      ),
-                                ),
-                                const SizedBox(height: 8),
-                                Row(
-                                  crossAxisAlignment: CrossAxisAlignment.end,
-                                  children: <Widget>[
-                                    Expanded(
-                                      child: Text(
-                                        book?.name ?? widget.reference.bookName,
-                                        style: ReadingTypography.title(context),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    if (widget.focusMode)
-                                      Text('Capítulo ${widget.chapter.number}')
-                                    else
-                                      FilledButton.tonalIcon(
-                                        onPressed: widget.onChooseBookChapter,
-                                        icon: const Icon(
-                                          Icons.expand_more,
-                                          size: 18,
-                                        ),
-                                        label: Text(
-                                          'Capítulo ${widget.chapter.number}',
-                                        ),
-                                        style: FilledButton.styleFrom(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 12,
-                                          ),
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                                const SizedBox(height: 14),
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        widget.source == BibleSource.demo
-                                            ? 'Texto de interfaz · no es la Biblia'
-                                            : '${widget.dataset.translation.name} · '
-                                                  '${widget.chapter.verseCount} versículos',
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .bodySmall
-                                            ?.copyWith(
-                                              color: scheme.onSurfaceVariant,
-                                            ),
-                                      ),
-                                    ),
-                                    if (!widget.focusMode)
-                                      IconButton(
-                                        tooltip: 'Modo sin distracciones',
-                                        onPressed: widget.onToggleFocus,
-                                        icon: const Icon(
-                                          Icons.fullscreen_rounded,
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 18),
-                            child: GestureDetector(
-                              behavior: HitTestBehavior.opaque,
-                              onLongPressStart: widget.focusMode
-                                  ? null
-                                  : _startDrag,
-                              onLongPressMoveUpdate: (details) =>
-                                  _updateDrag(details.globalPosition),
-                              onLongPressEnd: (_) => _endDrag(),
-                              onLongPressCancel: _endDrag,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onLongPressStart: widget.focusMode ? null : _startDrag,
+                    onLongPressMoveUpdate: (details) =>
+                        _updateDrag(details.globalPosition),
+                    onLongPressEnd: (_) => _endDrag(),
+                    onLongPressCancel: _endDrag,
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 720),
+                        child: CustomScrollView(
+                          controller: _scrollController,
+                          // Solo el salto directo necesita medir también las filas fuera de pantalla.
+                          scrollCacheExtent: _measureForJump
+                              ? const ScrollCacheExtent.pixels(double.maxFinite)
+                              : null,
+                          slivers: [
+                            SliverToBoxAdapter(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: <Widget>[
-                                  for (final Verse verse
-                                      in widget.chapter.verses)
-                                    ValueListenableBuilder<bool>(
-                                      key: _verseKeys[verse.number],
-                                      valueListenable:
-                                          _verseSelections[verse.number]!,
-                                      builder: (context, selected, child) =>
-                                          RepaintBoundary(
-                                            child: _VerseRow(
-                                              verse: verse,
-                                              reference: widget.reference
-                                                  .withVerse(verse.number),
-                                              fontSize: widget.fontSize,
-                                              spacing: widget.spacing,
-                                              highlighted:
-                                                  selected ||
-                                                  widget.highlightedVerse ==
-                                                      verse.number,
-                                              isFavorite: widget.favoriteKeys
-                                                  .contains(
-                                                    widget.reference
-                                                        .withVerse(verse.number)
-                                                        .key,
-                                                  ),
-                                              selected: selected,
-                                              showNoteButton: !widget.focusMode,
-                                              onTap: widget.focusMode
-                                                  ? widget.onToggleFocus
-                                                  : () => _toggleVerse(
-                                                      verse.number,
-                                                    ),
+                                children: [
+                                  const SizedBox(height: 12),
+                                  if (!widget.focusMode &&
+                                      (showDemoBanner || showPartialBanner))
+                                    Padding(
+                                      padding: const EdgeInsets.fromLTRB(
+                                        24,
+                                        6,
+                                        24,
+                                        10,
+                                      ),
+                                      child: showDemoBanner
+                                          ? DemoDataBanner(
+                                              onOpenSettings:
+                                                  widget.onOpenSettings,
+                                            )
+                                          : PartialDataBanner(
+                                              bookCount: widget
+                                                  .dataset
+                                                  .translation
+                                                  .bookCount,
+                                              chapterCount: widget
+                                                  .dataset
+                                                  .translation
+                                                  .chapterCount,
+                                              onOpenSettings:
+                                                  widget.onOpenSettings,
                                             ),
-                                          ),
                                     ),
+                                  Padding(
+                                    padding: const EdgeInsets.fromLTRB(
+                                      28,
+                                      10,
+                                      28,
+                                      18,
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: <Widget>[
+                                        Text(
+                                          book?.testament.label ?? '',
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .labelMedium
+                                              ?.copyWith(
+                                                color: scheme.onSurfaceVariant,
+                                                fontWeight: FontWeight.w500,
+                                                letterSpacing: 0.1,
+                                              ),
+                                        ),
+                                        const SizedBox(height: 8),
+                                        Row(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.end,
+                                          children: <Widget>[
+                                            Expanded(
+                                              child: Text(
+                                                book?.name ??
+                                                    widget.reference.bookName,
+                                                style: Theme.of(context)
+                                                    .textTheme
+                                                    .titleLarge
+                                                    ?.copyWith(
+                                                      fontSize: 30,
+                                                      letterSpacing: -1,
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                    ),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 12),
+                                            if (widget.focusMode)
+                                              Text(
+                                                'Capítulo ${widget.chapter.number}',
+                                              )
+                                            else
+                                              FilledButton.tonalIcon(
+                                                onPressed:
+                                                    widget.onChooseBookChapter,
+                                                icon: const Icon(
+                                                  Icons.expand_more,
+                                                  size: 18,
+                                                ),
+                                                label: Text(
+                                                  'Capítulo ${widget.chapter.number}',
+                                                ),
+                                                style: FilledButton.styleFrom(
+                                                  padding:
+                                                      const EdgeInsets.symmetric(
+                                                        horizontal: 12,
+                                                      ),
+                                                ),
+                                              ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 14),
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: Text(
+                                                widget.source ==
+                                                        BibleSource.demo
+                                                    ? 'Texto de interfaz · no es la Biblia'
+                                                    : '${widget.dataset.translation.name} · '
+                                                          '${widget.chapter.verseCount} versículos',
+                                                style: Theme.of(context)
+                                                    .textTheme
+                                                    .bodySmall
+                                                    ?.copyWith(
+                                                      color: scheme
+                                                          .onSurfaceVariant,
+                                                    ),
+                                              ),
+                                            ),
+                                            if (!widget.focusMode)
+                                              IconButton(
+                                                tooltip:
+                                                    'Modo sin distracciones',
+                                                onPressed: widget.onToggleFocus,
+                                                icon: const Icon(
+                                                  Icons.fullscreen_rounded,
+                                                ),
+                                              ),
+                                          ],
+                                        ),
+                                      ],
+                                    ),
+                                  ),
                                 ],
                               ),
                             ),
-                          ),
-                          const SizedBox(height: 24),
-                          if (!widget.focusMode)
-                            Padding(
+                            SliverPadding(
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 24,
+                                horizontal: 18,
                               ),
-                              child: _ChapterFooter(
-                                current: widget.reference,
-                                previous: widget.previous,
-                                next: widget.next,
-                                onPrevious: () {
-                                  widget.onPrevious();
-                                },
-                                onNext: () {
-                                  widget.onNext();
+                              sliver: SliverList.builder(
+                                addAutomaticKeepAlives: false,
+                                addRepaintBoundaries: false,
+                                itemCount: widget.chapter.verseCount,
+                                itemBuilder: (context, index) {
+                                  final verse = widget.chapter.verses[index];
+                                  return ValueListenableBuilder<bool>(
+                                    key: _verseKeys[verse.number],
+                                    valueListenable:
+                                        _verseSelections[verse.number]!,
+                                    builder: (context, selected, child) =>
+                                        RepaintBoundary(
+                                          child: _VerseRow(
+                                            verse: verse,
+                                            reference: widget.reference
+                                                .withVerse(verse.number),
+                                            fontSize:
+                                                _zoomSize ?? widget.fontSize,
+                                            spacing: widget.spacing,
+                                            highlighted:
+                                                selected ||
+                                                widget.highlightedVerses
+                                                    .contains(verse.number),
+                                            selected: selected,
+                                            showNoteButton: !widget.focusMode,
+                                            onTap: widget.focusMode
+                                                ? _tapInFocus
+                                                : () => _toggleVerse(
+                                                    verse.number,
+                                                  ),
+                                          ),
+                                        ),
+                                  );
                                 },
                               ),
                             ),
-                        ],
+                            SliverToBoxAdapter(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  const SizedBox(height: 24),
+                                  if (!widget.focusMode)
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 24,
+                                      ),
+                                      child: _ChapterFooter(
+                                        current: widget.reference,
+                                        previous: widget.previous,
+                                        next: widget.next,
+                                        onPrevious: () {
+                                          widget.onPrevious();
+                                        },
+                                        onNext: () {
+                                          widget.onNext();
+                                        },
+                                      ),
+                                    ),
+                                  SizedBox(
+                                    height:
+                                        84 +
+                                        MediaQuery.paddingOf(context).bottom,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -782,8 +895,10 @@ class _ReadingBodyState extends State<_ReadingBody>
   }
 
   void _toggleVerse(int number) {
+    if (_multiTouch) return;
     final bool wasSelected =
-        _selectedVerses.contains(number) || widget.highlightedVerse == number;
+        _selectedVerses.contains(number) ||
+        widget.highlightedVerses.contains(number);
     context.read<ReadingController>().clearHighlight();
     final Set<int> selection = Set<int>.of(_selectedVerses);
     if (wasSelected) {
@@ -821,6 +936,7 @@ class _ReadingBodyState extends State<_ReadingBody>
   }
 
   void _startDrag(LongPressStartDetails details) {
+    if (_multiTouch) return;
     final int? anchor = _verseAt(details.globalPosition);
     if (anchor == null) return;
     context.read<ReadingController>().clearHighlight();
@@ -962,7 +1078,7 @@ class _VerseRow extends StatelessWidget {
     required this.spacing,
     required this.highlighted,
     required this.selected,
-    required this.isFavorite,
+
     required this.showNoteButton,
     required this.onTap,
   });
@@ -973,7 +1089,7 @@ class _VerseRow extends StatelessWidget {
   final ReadingSpacing spacing;
   final bool highlighted;
   final bool selected;
-  final bool isFavorite;
+
   final bool showNoteButton;
   final VoidCallback onTap;
 
@@ -983,11 +1099,15 @@ class _VerseRow extends StatelessWidget {
     final annotation = context.select<StudyController, VerseAnnotation>(
       (study) => study.annotationFor(reference),
     );
+    final isFavorite = context.select<FavoritesController, bool>(
+      (favorites) => favorites.isFavorite(reference),
+    );
     final underline = annotation.underline;
     final bodyStyle = ReadingTypography.body(
       context,
       fontSize,
       spacing: spacing,
+      color: highlighted ? scheme.onPrimaryContainer : null,
     );
 
     return Padding(
@@ -1007,12 +1127,12 @@ class _VerseRow extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
               decoration: BoxDecoration(
                 color: highlighted
-                    ? scheme.primaryContainer.withValues(alpha: 0.5)
+                    ? scheme.primaryContainer
                     : Colors.transparent,
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
                   color: highlighted
-                      ? scheme.primary.withValues(alpha: 0.35)
+                      ? scheme.primary.withValues(alpha: 0.55)
                       : Colors.transparent,
                 ),
               ),
@@ -1459,7 +1579,7 @@ class _VerseActionsSheet extends StatelessWidget {
                   onPressed: () async {
                     Navigator.of(context).pop();
                     await SharePlus.instance.share(
-                      ShareParams(text: '«$text»\n\n— $label ($translation)'),
+                      ShareParams(text: sharePassage(text, references)),
                     );
                   },
                   icon: const Icon(Icons.share_rounded, size: 18),

@@ -1,3 +1,5 @@
+import 'package:biblia/ui/settings/completed_chapters.dart';
+
 import 'dart:async';
 
 import 'package:biblia/core/constants/app_info.dart';
@@ -98,7 +100,16 @@ class SettingsScreen extends StatelessWidget {
                       },
                     ),
                   ),
-                  const SizedBox(height: 24),
+                  SwitchListTile.adaptive(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Modo AMOLED'),
+                    subtitle: const Text(
+                      'Fondo negro puro al usar el tema oscuro.',
+                    ),
+                    value: settings.amoled,
+                    onChanged: settings.setAmoled,
+                  ),
+                  const Divider(height: 24),
                   Row(
                     children: <Widget>[
                       Icon(
@@ -202,6 +213,25 @@ class SettingsScreen extends StatelessWidget {
                     size: settings.readingFontSize,
                     onCommitted: settings.setReadingFontSize,
                   ),
+                  const SizedBox(height: 14),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        Icons.pinch_outlined,
+                        size: 20,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Separa dos dedos sobre el capítulo para ampliar el texto y entrar en modo lectura. Toca el texto para salir.',
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: scheme.onSurfaceVariant),
+                        ),
+                      ),
+                    ],
+                  ),
                 ],
               ),
             ),
@@ -217,7 +247,7 @@ class SettingsScreen extends StatelessWidget {
                   leading: Icon(Icons.task_alt_rounded, color: scheme.primary),
                   title: const Text('Capítulos leídos'),
                   subtitle: Text(
-                    '${history.completedChapters.length} capítulos marcados',
+                    '${history.progress.completed.length} capítulos marcados',
                   ),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () => _showCompleted(context, history),
@@ -313,56 +343,7 @@ class SettingsScreen extends StatelessWidget {
       isScrollControlled: true,
       builder: (_) => ChangeNotifierProvider<HistoryController>.value(
         value: history,
-        child: Consumer<HistoryController>(
-          builder: (context, history, child) {
-            final chapters = history.completedChapters;
-            return SizedBox(
-              height: MediaQuery.sizeOf(context).height * 0.65,
-              child: Column(
-                children: <Widget>[
-                  Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Text(
-                      'Capítulos leídos · ${chapters.length}',
-                      style: Theme.of(context).textTheme.titleLarge,
-                    ),
-                  ),
-                  Expanded(
-                    child: chapters.isEmpty
-                        ? const Center(
-                            child: Padding(
-                              padding: EdgeInsets.all(24),
-                              child: Text(
-                                'Marca los capítulos desde la lectura para ver tu progreso aquí.',
-                                textAlign: TextAlign.center,
-                              ),
-                            ),
-                          )
-                        : ListView.builder(
-                            itemCount: chapters.length,
-                            itemBuilder: (context, index) {
-                              final chapter = chapters[index];
-                              return ListTile(
-                                title: Text(chapter.chapterLabel),
-                                leading: const Icon(Icons.check_circle_rounded),
-                                trailing: IconButton(
-                                  tooltip: 'Marcar como no leído',
-                                  icon: const Icon(
-                                    Icons.remove_circle_outline_rounded,
-                                  ),
-                                  onPressed: () => unawaited(
-                                    history.toggleCompleted(chapter),
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
-                  ),
-                ],
-              ),
-            );
-          },
-        ),
+        child: const CompletedChapters(),
       ),
     );
   }

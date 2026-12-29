@@ -12,11 +12,13 @@ import 'package:flutter/material.dart';
 class BackupSettings {
   const BackupSettings({
     required this.themeMode,
+    this.amoled = false,
     required this.palette,
     required this.font,
     required this.fontSize,
     this.spacing = ReadingSpacing.comfortable,
   });
+  final bool amoled;
   final ThemeMode themeMode;
   final AppColorPalette palette;
   final ReadingFont font;
@@ -25,6 +27,7 @@ class BackupSettings {
 
   Map<String, Object?> toJson() => {
     'themeMode': themeMode.name,
+    'amoled': amoled,
     'colorPalette': palette.id,
     'readingFont': font.id,
     'readingFontSize': fontSize,
@@ -34,7 +37,8 @@ class BackupSettings {
   factory BackupSettings.fromJson(Map<String, dynamic> json) {
     final size = json['readingFontSize'];
     final spacing = json['readingSpacing'];
-    if (!ThemeMode.values.any((value) => value.name == json['themeMode']) ||
+    if ((json.containsKey('amoled') && json['amoled'] is! bool) ||
+        !ThemeMode.values.any((value) => value.name == json['themeMode']) ||
         !AppColorPalette.values.any(
           (value) => value.id == json['colorPalette'],
         ) ||
@@ -48,6 +52,7 @@ class BackupSettings {
       throw const FormatException('Los ajustes del respaldo no son válidos.');
     }
     return BackupSettings(
+      amoled: json['amoled'] as bool? ?? false,
       themeMode: ThemeMode.values.firstWhere(
         (value) => value.name == json['themeMode'],
       ),

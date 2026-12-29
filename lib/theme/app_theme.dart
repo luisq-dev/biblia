@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 
 enum AppColorPalette {
+  pearl(id: 'pearl', label: 'Perla', seedColor: Color(0xFF18181B)),
   googleBlue(
     id: 'google_blue',
     label: 'Azul Google',
@@ -57,7 +58,7 @@ enum AppColorPalette {
     for (final AppColorPalette palette in values) {
       if (palette.id == id) return palette;
     }
-    return googleBlue;
+    return pearl;
   }
 }
 
@@ -117,39 +118,78 @@ class ReadingFontTheme extends ThemeExtension<ReadingFontTheme> {
 }
 
 abstract final class AppTheme {
-  static final Map<(Brightness, AppColorPalette, ReadingFont), ThemeData>
+  static final Map<(Brightness, AppColorPalette, ReadingFont, bool), ThemeData>
   _cache = {};
 
   static ThemeData light({
-    AppColorPalette palette = AppColorPalette.googleBlue,
+    AppColorPalette palette = AppColorPalette.pearl,
     ReadingFont font = ReadingFont.literata,
-  }) => _theme(Brightness.light, palette, font);
+  }) => _theme(Brightness.light, palette, font, false);
 
   static ThemeData dark({
-    AppColorPalette palette = AppColorPalette.googleBlue,
+    bool amoled = false,
+    AppColorPalette palette = AppColorPalette.pearl,
     ReadingFont font = ReadingFont.literata,
-  }) => _theme(Brightness.dark, palette, font);
+  }) => _theme(Brightness.dark, palette, font, amoled);
 
   static ThemeData _theme(
     Brightness brightness,
     AppColorPalette palette,
     ReadingFont font,
+    bool amoled,
   ) => _cache.putIfAbsent((
     brightness,
     palette,
     font,
-  ), () => _build(brightness, palette, font));
+    amoled,
+  ), () => _build(brightness, palette, font, amoled));
 
   static ThemeData _build(
     Brightness brightness,
     AppColorPalette palette,
     ReadingFont font,
+    bool amoled,
   ) {
     final String readingFontFamily = font.family;
-    final ColorScheme scheme = ColorScheme.fromSeed(
-      seedColor: palette.seedColor,
-      brightness: brightness,
-    );
+    final dark = brightness == Brightness.dark;
+    final ink = dark ? const Color(0xFFF6F6FA) : const Color(0xFF171719);
+    final paper = amoled
+        ? Colors.black
+        : dark
+        ? const Color(0xFF19191D)
+        : const Color(0xFFEEEEF3);
+    final panel = amoled
+        ? const Color(0xFF101010)
+        : dark
+        ? const Color(0xFF27272D)
+        : const Color(0xFFFCFCFE);
+    final muted = dark ? const Color(0xFFC2C2CA) : const Color(0xFF55555F);
+    final line = dark ? const Color(0xFF43434B) : const Color(0xFFD6D6DF);
+    final ColorScheme scheme =
+        ColorScheme.fromSeed(
+          dynamicSchemeVariant: palette == AppColorPalette.pearl
+              ? DynamicSchemeVariant.monochrome
+              : DynamicSchemeVariant.tonalSpot,
+          seedColor: palette.seedColor,
+          brightness: brightness,
+        ).copyWith(
+          surface: paper,
+          onSurface: ink,
+          onSurfaceVariant: muted,
+          surfaceContainerLowest: panel,
+          surfaceContainerLow: panel,
+          surfaceContainer: amoled
+              ? const Color(0xFF080808)
+              : dark
+              ? const Color(0xFF222226)
+              : const Color(0xFFE6E6ED),
+          surfaceContainerHigh: panel,
+          surfaceContainerHighest: panel,
+          outlineVariant: line,
+          outline: muted,
+          secondaryContainer: ink,
+          onSecondaryContainer: paper,
+        );
     final ThemeData base = ThemeData(
       useMaterial3: true,
       brightness: brightness,
@@ -182,7 +222,8 @@ abstract final class AppTheme {
         ),
         titleLarge: text.titleLarge?.copyWith(
           fontWeight: FontWeight.w600,
-          letterSpacing: -0.2,
+          fontSize: 20,
+          letterSpacing: -0.45,
         ),
         titleMedium: text.titleMedium?.copyWith(fontWeight: FontWeight.w600),
         bodyLarge: text.bodyLarge?.copyWith(height: 1.5),
@@ -197,6 +238,7 @@ abstract final class AppTheme {
         scrolledUnderElevation: 0,
         centerTitle: false,
         titleSpacing: 4,
+        shape: Border(bottom: BorderSide(color: line, width: 0.6)),
         titleTextStyle: text.titleLarge?.copyWith(
           fontWeight: FontWeight.w600,
           letterSpacing: -0.2,
@@ -208,7 +250,7 @@ abstract final class AppTheme {
         elevation: 0,
         backgroundColor: scheme.surfaceContainerLow,
         surfaceTintColor: Colors.transparent,
-        indicatorColor: scheme.primaryContainer,
+        indicatorColor: ink,
         indicatorShape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(18),
         ),
@@ -227,7 +269,7 @@ abstract final class AppTheme {
         ) {
           final bool selected = states.contains(WidgetState.selected);
           return IconThemeData(
-            size: 24,
+            size: 21,
             color: selected
                 ? scheme.onSecondaryContainer
                 : scheme.onSurfaceVariant,
@@ -249,7 +291,7 @@ abstract final class AppTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: scheme.surfaceContainerHighest.withValues(alpha: 0.55),
+        fillColor: panel,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 18,
           vertical: 16,
@@ -334,13 +376,11 @@ abstract final class AppTheme {
       ),
       chipTheme: ChipThemeData(
         backgroundColor: scheme.surfaceContainerHigh,
-        selectedColor: scheme.secondaryContainer,
+        selectedColor: line,
         side: BorderSide.none,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
         labelStyle: text.labelLarge?.copyWith(color: scheme.onSurfaceVariant),
-        secondaryLabelStyle: text.labelLarge?.copyWith(
-          color: scheme.onSecondaryContainer,
-        ),
+        secondaryLabelStyle: text.labelLarge?.copyWith(color: ink),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       ),
       dividerTheme: DividerThemeData(

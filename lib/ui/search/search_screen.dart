@@ -46,6 +46,11 @@ class _SearchScreenState extends State<SearchScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        leading: IconButton(
+          tooltip: 'Abrir menú',
+          onPressed: () => Scaffold.of(context).openDrawer(),
+          icon: const Icon(Icons.menu_rounded),
+        ),
         title: const Text('Buscar'),
         actions: <Widget>[
           IconButton(
@@ -63,7 +68,7 @@ class _SearchScreenState extends State<SearchScreen> {
             child: SearchBar(
               controller: _textController,
               focusNode: _focusNode,
-              hintText: 'Buscar palabras o frases',
+              hintText: 'Buscar palabras completas o frases',
               leading: const Icon(Icons.search_rounded),
               textInputAction: TextInputAction.search,
               onChanged: (String value) {
@@ -517,7 +522,7 @@ class _SearchIntro extends StatelessWidget {
               ),
               const SizedBox(height: 10),
               Text(
-                'Busca una palabra o una frase en todo el texto disponible. '
+                'Busca una palabra completa o una frase en todo el texto disponible. '
                 'La búsqueda ignora mayúsculas y tildes.',
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodyMedium

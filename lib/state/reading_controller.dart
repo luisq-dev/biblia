@@ -18,7 +18,8 @@ class ReadingController extends ChangeNotifier {
   final HistoryController _history;
 
   BibleReference? _reference;
-  int? _highlightedVerse;
+  Set<int> _highlightedVerses = const {};
+  Set<int> get highlightedVerses => _highlightedVerses;
   ReadingPosition? _resumePosition;
   int _navigationRevision = 0;
 
@@ -27,7 +28,7 @@ class ReadingController extends ChangeNotifier {
 
   BibleReference? get reference => _reference;
 
-  int? get highlightedVerse => _highlightedVerse;
+  int? get highlightedVerse => _highlightedVerses.firstOrNull;
 
   BibleDataset? get dataset => _library.dataset;
 
@@ -64,7 +65,11 @@ class ReadingController extends ChangeNotifier {
 
   bool get canGoPrevious => previousReference != null;
 
-  bool openReference(BibleReference reference, {int? highlightVerse}) {
+  bool openReference(
+    BibleReference reference, {
+    int? highlightVerse,
+    Iterable<int> additionalVerses = const [],
+  }) {
     final BibleDataset? data = _library.dataset;
     if (data == null || !data.contains(reference)) return false;
 
@@ -77,7 +82,11 @@ class ReadingController extends ChangeNotifier {
     _resumePosition = null;
     _navigationRevision++;
     _reference = chapterReference;
-    _highlightedVerse = verseExists ? verse : null;
+    _highlightedVerses = Set.unmodifiable({
+      if (verseExists) verse,
+      for (final n in additionalVerses)
+        if (currentChapter?.verse(n) != null) n,
+    });
     _history.record(chapterReference);
     notifyListeners();
     return true;
@@ -96,8 +105,8 @@ class ReadingController extends ChangeNotifier {
   }
 
   void clearHighlight() {
-    if (_highlightedVerse == null) return;
-    _highlightedVerse = null;
+    if (highlightedVerse == null) return;
+    _highlightedVerses = const {};
     notifyListeners();
   }
 
@@ -109,9 +118,9 @@ class ReadingController extends ChangeNotifier {
     final BibleDataset? data = _library.dataset;
 
     if (data == null) {
-      if (_reference != null || _highlightedVerse != null) {
+      if (_reference != null || highlightedVerse != null) {
         _reference = null;
-        _highlightedVerse = null;
+        _highlightedVerses = const {};
         notifyListeners();
       }
       return;
@@ -137,7 +146,7 @@ class ReadingController extends ChangeNotifier {
         : data.firstChapter;
 
     _reference = initial;
-    _highlightedVerse = null;
+    _highlightedVerses = const {};
     if (initial != null) {
       _history.record(initial);
     }

@@ -263,7 +263,7 @@ class PartialDataBanner extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: scheme.secondaryContainer.withValues(alpha: 0.65),
+        color: scheme.secondaryContainer,
         borderRadius: BorderRadius.circular(16),
       ),
       child: Row(

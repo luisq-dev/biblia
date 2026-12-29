@@ -4,13 +4,23 @@ import 'package:flutter/material.dart';
 
 class SettingsController extends ChangeNotifier {
   SettingsController(this._repository)
-    : _themeMode = _repository.loadThemeMode(),
+    : _amoled = _repository.loadAmoled(),
+      _themeMode = _repository.loadThemeMode(),
       _colorPalette = _repository.loadColorPalette(),
       _readingFont = _repository.loadReadingFont(),
       _readingSpacing = _repository.loadReadingSpacing(),
       _readingFontSize = _repository.loadReadingFontSize();
 
   final PreferencesRepository _repository;
+
+  bool _amoled;
+  bool get amoled => _amoled;
+  Future<void> setAmoled(bool value) async {
+    if (value == _amoled) return;
+    await _repository.saveAmoled(value);
+    _amoled = value;
+    notifyListeners();
+  }
 
   ThemeMode _themeMode;
   AppColorPalette _colorPalette;

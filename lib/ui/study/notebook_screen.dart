@@ -1,3 +1,4 @@
+import 'package:biblia/data/models/passage_group.dart';
 import 'package:biblia/data/models/bible_reference.dart';
 import 'package:biblia/data/models/study_data.dart';
 import 'package:biblia/state/reading_controller.dart';
@@ -11,7 +12,8 @@ import 'package:provider/provider.dart';
 class NotebookScreen extends StatelessWidget {
   const NotebookScreen({super.key, required this.onOpenReference});
 
-  final ValueChanged<BibleReference> onOpenReference;
+  final void Function(BibleReference, {Iterable<int> additionalVerses})
+  onOpenReference;
 
   @override
   Widget build(BuildContext context) {
@@ -20,6 +22,11 @@ class NotebookScreen extends StatelessWidget {
       length: 2,
       child: Scaffold(
         appBar: AppBar(
+          leading: IconButton(
+            tooltip: 'Abrir menú',
+            onPressed: () => Scaffold.of(context).openDrawer(),
+            icon: const Icon(Icons.menu_rounded),
+          ),
           title: const Text('Cuaderno de estudio'),
           actions: [
             IconButton(
@@ -54,6 +61,7 @@ class NotebookScreen extends StatelessWidget {
                     itemCount: data.entries.length,
                     itemBuilder: (context, index) {
                       final entry = data.entries[index];
+                      final groups = PassageGroup.group(entry.passages);
                       return Card(
                         child: Padding(
                           padding: const EdgeInsets.fromLTRB(14, 6, 14, 10),
@@ -77,18 +85,20 @@ class NotebookScreen extends StatelessWidget {
                                 Wrap(
                                   spacing: 8,
                                   children: [
-                                    for (final reference in entry.passages.take(
-                                      4,
-                                    ))
+                                    for (final reference in groups.take(4))
                                       ActionChip(
                                         label: Text(reference.label),
-                                        onPressed: () =>
-                                            onOpenReference(reference),
+                                        onPressed: () => onOpenReference(
+                                          reference.first,
+                                          additionalVerses: reference.references
+                                              .skip(1)
+                                              .map((r) => r.verse!),
+                                        ),
                                       ),
-                                    if (entry.passages.length > 4)
+                                    if (groups.length > 4)
                                       ActionChip(
                                         label: Text(
-                                          '+${entry.passages.length - 4} pasajes',
+                                          '+${groups.length - 4} pasajes',
                                         ),
                                         onPressed: () => openStudyEditor(
                                           context,
@@ -191,14 +201,33 @@ class _StudyEditorState extends State<_StudyEditor> {
     super.dispose();
   }
 
-  Future<void> _addPassage() async {
-    final reference = await showPassagePicker(
+  Future<void> _addPassage([PassageGroup? editing]) async {
+    final remaining = {..._passages}
+      ..removeAll(editing?.references ?? const []);
+    final result = await showStudyPicker(
       context,
-      reading: context.read<ReadingController>(),
+      initial: editing?.references ?? const [],
+      existing: remaining,
+      limit: NotebookEntry.maxPassages,
     );
-    if (reference != null && mounted) {
-      setState(() => _passages.add(reference));
+    if (result == null || !mounted) return;
+    // Al editar, la cita conserva su posición entre las demás.
+    final updated = <BibleReference>{};
+    var inserted = false;
+    for (final ref in _passages) {
+      if (remaining.contains(ref)) {
+        updated.add(ref);
+      } else if (!inserted) {
+        updated.addAll(result);
+        inserted = true;
+      }
     }
+    if (!inserted) updated.addAll(result);
+    setState(() {
+      _passages
+        ..clear()
+        ..addAll(updated);
+    });
   }
 
   Future<void> _save() async {
@@ -279,8 +308,9 @@ class _StudyEditorState extends State<_StudyEditor> {
                 validator: (value) {
                   final title = value?.trim() ?? '';
                   if (title.isEmpty) return 'Escribe un título.';
-                  if (title.length > NotebookEntry.maxTitleLength)
+                  if (title.length > NotebookEntry.maxTitleLength) {
                     return 'El título es demasiado largo.';
+                  }
                   return null;
                 },
               ),
@@ -302,13 +332,16 @@ class _StudyEditorState extends State<_StudyEditor> {
                 Wrap(
                   spacing: 8,
                   children: [
-                    for (final reference in _passages)
+                    for (final reference in PassageGroup.group(_passages))
                       InputChip(
                         label: Text(reference.label),
+                        onPressed: _busy ? null : () => _addPassage(reference),
                         deleteButtonTooltipMessage: 'Quitar ${reference.label}',
                         onDeleted: _busy
                             ? null
-                            : () => setState(() => _passages.remove(reference)),
+                            : () => setState(
+                                () => _passages.removeAll(reference.references),
+                              ),
                       ),
                   ],
                 ),

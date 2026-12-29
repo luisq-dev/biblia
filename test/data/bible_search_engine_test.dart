@@ -1,3 +1,4 @@
+import 'package:biblia/data/bible_data_parser.dart';
 import 'package:biblia/data/models/bible_book.dart';
 import 'package:biblia/data/models/search_result.dart';
 import 'package:biblia/data/search/bible_search_engine.dart';
@@ -20,6 +21,19 @@ void main() {
 
     setUp(() {
       engine = BibleSearchEngine(testDataset());
+    });
+
+    test('fe solo coincide como palabra, incluso después de una coincidencia parcial', () {
+      final source = testBibleMap();
+      ((source['books'] as List).first['chapters'] as List).first['verses'] = [
+        'Jafet, perfecto, gofer.',
+        'Jafet, ¡FE!',
+        '¿Fe?',
+      ];
+      final result = BibleSearchEngine(BibleDataParser.parseMap(source))
+          .search('fe');
+      expect(result.results.map((r) => r.reference.verse), [2, 3]);
+      expect(result.results.first.matchStart, 8);
     });
 
     test('indexa todos los versículos disponibles', () {

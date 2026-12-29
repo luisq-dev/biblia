@@ -67,6 +67,7 @@ void main() {
     final harness = await pumpBibleApp(tester);
     final service = backupService(harness);
     await harness.settings.setThemeMode(ThemeMode.dark);
+    await harness.settings.setAmoled(true);
     await harness.settings.setColorPalette(AppColorPalette.sageGreen);
     await harness.settings.setReadingFont(ReadingFont.modern);
     await harness.settings.setReadingFontSize(24);
@@ -108,6 +109,10 @@ void main() {
     final original = service.snapshot();
     final encoded = original.encode();
     final decoded = UserBackup.decode(encoded);
+    final legacy = jsonDecode(encoded);
+    legacy["settings"].remove("amoled");
+    expect(UserBackup.decode(jsonEncode(legacy)).settings.amoled, isFalse);
+    await harness.settings.setAmoled(false);
     expect(jsonDecode(decoded.encode()), jsonDecode(encoded));
     await harness.favorites.restore([]);
     await harness.study.restore(const StudyData.empty());
@@ -117,6 +122,7 @@ void main() {
     await harness.settings.setReadingSpacing(ReadingSpacing.compact);
     await harness.settings.setThemeMode(ThemeMode.light);
     await service.restore(decoded);
+    expect(harness.settings.amoled, isTrue);
     await tester.pumpAndSettle();
     expect(
       harness.favorites.favoriteFor(favoriteReference)?.text,

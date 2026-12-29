@@ -90,7 +90,8 @@ class LocalBibleRepository implements BibleRepository {
   Future<bool> hasImportedData() async {
     try {
       return await (await _importedFile()).exists();
-    } on Exception {
+    } on Exception catch (error) {
+      debugPrint('No se pudo comprobar el archivo importado: $error');
       return false;
     }
   }
@@ -121,9 +122,7 @@ class LocalBibleRepository implements BibleRepository {
     final File file = await _importedFile();
     final File temporary = File('${file.path}.tmp');
     await temporary.writeAsString(json, flush: true);
-    if (await file.exists()) {
-      await file.delete();
-    }
+    // En Android rename sustituye el destino de forma atómica.
     await temporary.rename(file.path);
     return dataset;
   }

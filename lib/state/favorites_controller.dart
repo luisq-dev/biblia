@@ -186,11 +186,17 @@ class FavoritesController extends ChangeNotifier {
     return parts.join(' · ');
   }
 
-  bool isFavorite(BibleReference reference) {
-    return _favorites.any(
-      (FavoritePassage favorite) => favorite.reference == reference,
-    );
+  Set<BibleReference>? _references;
+
+  @override
+  void notifyListeners() {
+    _references = null;
+    super.notifyListeners();
   }
+
+  bool isFavorite(BibleReference reference) => (_references ??= {
+    for (final favorite in _favorites) favorite.reference,
+  }).contains(reference);
 
   FavoritePassage? favoriteFor(BibleReference reference) {
     for (final FavoritePassage favorite in _favorites) {

@@ -42,7 +42,15 @@ void main() {
 }
 
 Future<Widget> prepareApplication(BibleRepository repository) async {
-  final preferences = await SharedPreferences.getInstance();
+  final library = BibleLibrary(repository);
+  unawaited(library.load());
+  final SharedPreferences preferences;
+  try {
+    preferences = await SharedPreferences.getInstance();
+  } catch (_) {
+    library.dispose();
+    rethrow;
+  }
 
   return MultiProvider(
     providers: [
@@ -58,13 +66,7 @@ Future<Widget> prepareApplication(BibleRepository repository) async {
       ChangeNotifierProvider<HistoryController>(
         create: (_) => HistoryController(HistoryRepository(preferences)),
       ),
-      ChangeNotifierProvider<BibleLibrary>(
-        create: (_) {
-          final library = BibleLibrary(repository);
-          unawaited(library.load());
-          return library;
-        },
-      ),
+      ChangeNotifierProvider<BibleLibrary>(lazy: false, create: (_) => library),
       ChangeNotifierProvider<ReadingController>(
         create: (context) => ReadingController(
           context.read<BibleLibrary>(),

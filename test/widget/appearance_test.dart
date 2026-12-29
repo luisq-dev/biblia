@@ -5,6 +5,113 @@ import 'package:flutter_test/flutter_test.dart';
 import '../helpers/test_support.dart';
 
 void main() {
+  testWidgets(
+    'La barra anima el icono y el menú avanza al capítulo pendiente',
+    (tester) async {
+      final harness = await pumpBibleApp(tester);
+      final icon = find
+          .descendant(
+            of: find.byType(NavigationBar),
+            matching: find.byType(AnimatedScale),
+          )
+          .at(1);
+      expect(tester.widget<AnimatedScale>(icon).scale, 1);
+      await tester.tap(navigationTab('Buscar'));
+      await tester.pump();
+      expect(tester.widget<AnimatedScale>(icon).scale, greaterThan(1));
+      expect(
+        tester.widget<AnimatedScale>(icon).duration,
+        greaterThan(Duration.zero),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Abrir menú'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Siguiente pendiente'));
+      await tester.pumpAndSettle();
+      expect(harness.reading.reference?.chapter, 2);
+      expect(selectedNavigationIndex(tester), 0);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await disposeHarness(harness);
+    },
+  );
+
+  testWidgets('El menú ofrece herramientas sin duplicar las pestañas', (
+    tester,
+  ) async {
+    final harness = await pumpBibleApp(tester);
+    await openTab(tester, 'Buscar');
+    await tester.tap(find.byTooltip('Abrir menú'));
+    await tester.pumpAndSettle();
+    for (final label in ['Lectura', 'Buscar', 'Favoritos', 'Cuaderno']) {
+      expect(
+        find.descendant(of: find.byType(Drawer), matching: find.text(label)),
+        findsNothing,
+      );
+    }
+    await tester.tap(find.text('Modo lectura'));
+    await tester.pumpAndSettle();
+    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.byType(Drawer), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await disposeHarness(harness);
+  });
+
+  testWidgets('AMOLED solo afecta al tema oscuro y se guarda', (tester) async {
+    final harness = await pumpBibleApp(tester);
+    expect(harness.settings.amoled, isFalse);
+    await tester.tap(find.byTooltip('Ajustes').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Modo AMOLED'));
+    await tester.pumpAndSettle();
+    expect(harness.preferences.getBool('settings.amoled.v1'), isTrue);
+    expect(
+      Theme.of(tester.element(find.text('Modo AMOLED'))).colorScheme.surface,
+      isNot(Colors.black),
+    );
+    await tester.tap(find.text('Oscuro'));
+    await tester.pumpAndSettle();
+    expect(
+      Theme.of(tester.element(find.text('Modo AMOLED'))).colorScheme.surface,
+      Colors.black,
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+    await disposeHarness(harness);
+  });
+
+  testWidgets(
+    'Ampliar con dos dedos entra en lectura y conserva el tamaño guardado',
+    (tester) async {
+      final harness = await pumpBibleApp(tester);
+      final size = harness.settings.readingFontSize;
+      final center = tester.getCenter(find.byType(Scrollbar).first);
+      final a = await tester.startGesture(
+        center - const Offset(45, 0),
+        pointer: 1,
+      );
+      final b = await tester.startGesture(
+        center + const Offset(45, 0),
+        pointer: 2,
+      );
+      await a.moveBy(const Offset(-28, 0));
+      await b.moveBy(const Offset(28, 0));
+      await tester.pump();
+      await a.up();
+      await b.up();
+      await tester.pumpAndSettle();
+      expect(find.byType(NavigationBar), findsNothing);
+      final verse = find.text(
+        'Versículo de prueba con amor y esperanza para la interfaz.',
+      );
+      expect(tester.widget<Text>(verse).style!.fontSize, greaterThan(size));
+      expect(harness.settings.readingFontSize, size);
+      await tester.tap(verse);
+      await tester.pumpAndSettle();
+      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(tester.widget<Text>(verse).style!.fontSize, size);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await disposeHarness(harness);
+    },
+  );
   testWidgets('paleta y fuente se eligen en desplegables y se conservan', (
     tester,
   ) async {

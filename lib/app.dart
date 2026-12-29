@@ -12,17 +12,29 @@ class BibliaApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (ThemeMode mode, AppColorPalette palette, ReadingFont font) = context
-        .select<SettingsController, (ThemeMode, AppColorPalette, ReadingFont)>(
-          (settings) =>
-              (settings.themeMode, settings.colorPalette, settings.readingFont),
+    final (
+      ThemeMode mode,
+      AppColorPalette palette,
+      ReadingFont font,
+      bool amoled,
+    ) = context
+        .select<
+          SettingsController,
+          (ThemeMode, AppColorPalette, ReadingFont, bool)
+        >(
+          (settings) => (
+            settings.themeMode,
+            settings.colorPalette,
+            settings.readingFont,
+            settings.amoled,
+          ),
         );
 
     return MaterialApp(
       title: AppInfo.name,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(palette: palette, font: font),
-      darkTheme: AppTheme.dark(palette: palette, font: font),
+      darkTheme: AppTheme.dark(amoled: amoled, palette: palette, font: font),
       themeMode: mode,
       themeAnimationDuration: const Duration(milliseconds: 280),
       themeAnimationCurve: Curves.easeOutCubic,

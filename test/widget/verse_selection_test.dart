@@ -1,3 +1,4 @@
+import 'package:biblia/theme/app_theme.dart';
 import 'package:biblia/data/bible_data_parser.dart';
 import 'package:biblia/data/bible_repository.dart';
 import 'package:biblia/data/models/bible_reference.dart';
@@ -52,6 +53,30 @@ Future<AppHarness> setup(
 }
 
 void main() {
+  testWidgets('El fondo de cada selección sigue la paleta activa', (
+    tester,
+  ) async {
+    final harness = await setup(tester);
+    await harness.settings.setColorPalette(AppColorPalette.sageGreen);
+    await tester.pumpAndSettle();
+    for (final number in [1, 2]) {
+      await tester.tap(verse(number));
+      await tester.pumpAndSettle();
+      final box = tester.widget<AnimatedContainer>(
+        find
+            .descendant(
+              of: verse(number),
+              matching: find.byType(AnimatedContainer),
+            )
+            .first,
+      );
+      expect(
+        (box.decoration as BoxDecoration).color,
+        Theme.of(tester.element(verse(number))).colorScheme.primaryContainer,
+      );
+    }
+  });
+
   testWidgets('tocar alterna cada versículo sin bloquear la lectura', (
     tester,
   ) async {
@@ -217,10 +242,19 @@ void main() {
     await setup(tester, longChapter: true);
     await tester.ensureVisible(verse(1));
     await tester.pumpAndSettle();
-    final double before = tester.getTopLeft(verse(1)).dy;
+    final double before = tester
+        .state<ScrollableState>(find.byType(Scrollable).first)
+        .position
+        .pixels;
     await tester.drag(verse(1), const Offset(0, -180));
     await tester.pumpAndSettle();
-    expect(tester.getTopLeft(verse(1)).dy, lessThan(before));
+    expect(
+      tester
+          .state<ScrollableState>(find.byType(Scrollable).first)
+          .position
+          .pixels,
+      greaterThan(before),
+    );
     expect(find.text('Acciones'), findsNothing);
   });
 
@@ -234,22 +268,38 @@ void main() {
       tester.getCenter(verse(1)),
     );
     await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
-    final Rect viewport = tester.getRect(
-      find.byType(SingleChildScrollView).first,
-    );
+    final Rect viewport = tester.getRect(find.byType(CustomScrollView).first);
     await gesture.moveTo(Offset(viewport.center.dx, viewport.bottom - 10));
     await tester.pump();
-    final double before = tester.getTopLeft(verse(1)).dy;
+    final double before = tester
+        .state<ScrollableState>(find.byType(Scrollable).first)
+        .position
+        .pixels;
     for (int tick = 0; tick < 25; tick++) {
       await tester.pump(const Duration(milliseconds: 40));
     }
-    expect(tester.getTopLeft(verse(1)).dy, lessThan(before));
+    expect(
+      tester
+          .state<ScrollableState>(find.byType(Scrollable).first)
+          .position
+          .pixels,
+      greaterThan(before),
+    );
     expect(isSelected(tester, 10), isTrue);
     await gesture.up();
     await tester.pumpAndSettle();
-    final double after = tester.getTopLeft(verse(1)).dy;
+    final double after = tester
+        .state<ScrollableState>(find.byType(Scrollable).first)
+        .position
+        .pixels;
     await tester.pump(const Duration(milliseconds: 200));
-    expect(tester.getTopLeft(verse(1)).dy, after);
+    expect(
+      tester
+          .state<ScrollableState>(find.byType(Scrollable).first)
+          .position
+          .pixels,
+      after,
+    );
   });
 
   testWidgets('cambiar de capítulo limpia la selección', (tester) async {

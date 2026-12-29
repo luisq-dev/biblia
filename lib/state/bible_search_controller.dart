@@ -120,9 +120,17 @@ class BibleSearchController extends ChangeNotifier {
     final int request = _requestId;
     final Testament? testament = _testament;
     final String? bookId = _bookId;
-    final BibleSearchEngine? engine;
+    final SearchResponse? response;
     try {
-      engine = await _library.prepareSearch();
+      final BibleSearchEngine? engine = await _library.prepareSearch();
+      bool cancelled() => _disposed || request != _requestId;
+      if (cancelled() || engine == null) return;
+      response = await engine.searchAsync(
+        query,
+        testament: testament,
+        bookId: bookId,
+        cancelled: cancelled,
+      );
     } on Object catch (error) {
       if (_disposed || request != _requestId) return;
       debugPrint('No se pudo preparar la búsqueda: $error');
@@ -130,12 +138,7 @@ class BibleSearchController extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    if (_disposed || request != _requestId || engine == null) return;
-    final SearchResponse response = engine.search(
-      query,
-      testament: testament,
-      bookId: bookId,
-    );
+    if (_disposed || request != _requestId || response == null) return;
     _response = response;
     _status = response.results.isEmpty
         ? BibleSearchStatus.noResults
