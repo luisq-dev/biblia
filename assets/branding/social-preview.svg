@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640">
+  <title>Biblia 1960 · Lectura y estudio sin conexión para Android</title>
+  <defs>
+    <radialGradient id="light" cx="78%" cy="48%" r="77%">
+      <stop stop-color="#2b4366"/><stop offset="1" stop-color="#121f37"/>
+    </radialGradient>
+    <path id="page" d="M-100 550 Q390 377 977 645 Q1230 490 1530 520" fill="none" stroke="#aec3dc" stroke-width="1.4"/>
+    <g id="pages">
+      <use href="#page"/><use href="#page" y="13"/><use href="#page" y="26"/><use href="#page" y="39"/><use href="#page" y="52"/><use href="#page" y="65"/>
+    </g>
+  </defs>
+  <rect width="1280" height="640" fill="url(#light)"/>
+  <g opacity=".23">
+    <use href="#pages"/><use href="#pages" y="78"/>
+    <use href="#pages" transform="translate(0 647) scale(1 -1)"/>
+    <use href="#pages" transform="translate(0 569) scale(1 -1)"/>
+  </g>
+  <g font-family="Liberation Sans" fill="#fffaf0">
+    <path stroke="#edac47" stroke-width="4" d="M103 211h60"/>
+    <text x="185" y="219" fill="#f6c372" font-size="23" letter-spacing="5" font-weight="bold">ANDROID</text>
+    <text x="96" y="358" font-family="Liberation Serif" font-size="134" letter-spacing="-4">Biblia 1960</text>
+    <text x="104" y="428" font-size="38" fill="#e2eaf7">Lectura y estudio sin conexión</text>
+  </g>
+  <image href="book.svg" x="636" y="-21" width="682" height="682"/>
+</svg>
