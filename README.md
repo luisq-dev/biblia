@@ -4,9 +4,9 @@
 
 Lee sin conexión, encuentra un pasaje y guarda tus notas en el teléfono. La aplicación para Android funciona sin cuenta, anuncios ni telemetría.
 
-[Descargar APK v1.0.0](https://github.com/luisq-dev/biblia/releases/download/v1.0.0/biblia-1960.apk) · [Ver versiones](https://github.com/luisq-dev/biblia/releases) · [Privacidad](PRIVACY.md) · [Seguridad](SECURITY.md)
+[Descargar APK v1.1.0](https://github.com/luisq-dev/biblia/releases/latest/download/biblia-1960.apk) · [Ver versiones](https://github.com/luisq-dev/biblia/releases) · [Privacidad](PRIVACY.md) · [Seguridad](SECURITY.md)
 
-> Las capturas y la guía muestran la versión en desarrollo con datos de ejemplo. Algunas funciones aún no están disponibles en el APK v1.0.0.
+> **Si usas la v1.0.0, exporta un respaldo desde Ajustes antes de desinstalar.** La v1.1.0 cambia la firma de Android y requiere reinstalar la app.
 
 ## La app en imágenes
 
@@ -62,13 +62,13 @@ Un capítulo puede figurar en ambas listas. El selector **Ir a un pasaje** tambi
 2. Descarga `biblia-1960.apk` en tu teléfono Android (Android 7 / API 24 o superior).
 3. Abre el APK y permite la instalación desde el navegador o gestor de archivos cuando Android lo solicite.
 
-La versión v1.0.0 incluye `SHA256SUMS.txt`. Para comprobar una descarga en Linux, coloca ambos archivos en la misma carpeta y ejecuta:
+La versión v1.1.0 incluye `SHA256SUMS.txt`. Para comprobar una descarga en Linux, coloca ambos archivos en la misma carpeta y ejecuta:
 
 ```sh
 sha256sum --check SHA256SUMS.txt
 ```
 
-Antes de cambiar entre una versión de desarrollo y la versión pública firmada, exporta tus datos desde Ajustes. Las actualizaciones de versiones públicas deben usar la misma firma. Si Android rechaza la actualización, conserva la instalación anterior hasta disponer de un APK con la firma correcta.
+Para migrar desde la v1.0.0 o una compilación de desarrollo, exporta el respaldo desde Ajustes y comprueba que el archivo JSON esté guardado en Descargas o fuera de la carpeta de la app. Después desinstala la versión anterior, instala la v1.1.0 e importa el respaldo desde Ajustes.
 
 ## Respaldos y privacidad
 

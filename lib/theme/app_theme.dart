@@ -260,6 +260,9 @@ abstract final class AppTheme {
         ) {
           final bool selected = states.contains(WidgetState.selected);
           return text.labelMedium?.copyWith(
+            fontSize: 12,
+            letterSpacing: 0,
+            height: 1.2,
             fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
             color: selected ? scheme.onSurface : scheme.onSurfaceVariant,
           );

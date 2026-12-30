@@ -1,3 +1,6 @@
+import 'package:biblia/ui/study/links_screen.dart';
+import 'package:biblia/ui/study/practice.dart';
+
 import 'dart:math';
 
 import 'package:biblia/data/models/bible_content.dart';
@@ -12,8 +15,13 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 class LibraryMenu extends StatelessWidget {
-  const LibraryMenu({super.key, required this.focus, required this.open});
-  final VoidCallback focus;
+  const LibraryMenu({
+    super.key,
+    required this.dictionary,
+    required this.focus,
+    required this.open,
+  });
+  final VoidCallback focus, dictionary;
   final ValueChanged<BibleReference> open;
 
   BibleReference _randomVerse(BibleDataset data) {
@@ -46,8 +54,11 @@ class LibraryMenu extends StatelessWidget {
     final next =
         pending.where((c) => c.number > (current?.chapter ?? 0)).firstOrNull ??
         pending.where((c) => c.number != current?.chapter).firstOrNull;
-    final recent = history.recentChapters
-        .where((r) => r != current && data?.contains(r) == true)
+    final opened = history.recentChapters
+        .where((r) => data?.contains(r) == true)
+        .take(5);
+    final recent = history.recentlyCompleted
+        .where((r) => data?.contains(r) == true)
         .take(5);
     final done = chapters.length - pending.length;
     void close() => Scaffold.of(context).closeDrawer();
@@ -68,6 +79,30 @@ class LibraryMenu extends StatelessWidget {
         close();
         action();
       },
+    );
+    Widget recentList(
+      String title,
+      IconData icon,
+      Iterable<BibleReference> refs,
+      String empty,
+    ) => Column(
+      key: ValueKey(title),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+          child: Semantics(
+            header: true,
+            child: Text(title, style: Theme.of(context).textTheme.titleSmall),
+          ),
+        ),
+        if (refs.isEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+            child: Text(empty, style: Theme.of(context).textTheme.bodySmall),
+          ),
+        for (final ref in refs) item(icon, ref.chapterLabel, () => open(ref)),
+      ],
     );
     const divider = Divider(height: 26, indent: 12, endIndent: 12);
     return SafeArea(
@@ -151,6 +186,23 @@ class LibraryMenu extends StatelessWidget {
                   'Versículo al azar',
                   () => open(_randomVerse(data)),
                 ),
+                item(Icons.abc_rounded, 'Diccionario', dictionary),
+                item(
+                  Icons.style_outlined,
+                  'Memorizar',
+                  () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const PracticeScreen()),
+                  ),
+                ),
+                item(
+                  Icons.link_rounded,
+                  'Vínculos',
+                  () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => LinksScreen(open: open)),
+                  ),
+                ),
                 item(Icons.copy_outlined, 'Copiar capítulo', () async {
                   final messenger = ScaffoldMessenger.of(context);
                   final text = [
@@ -190,22 +242,26 @@ class LibraryMenu extends StatelessWidget {
                   ),
                 ),
               ),
-              if (recent.isNotEmpty) ...[
-                divider,
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-                  child: Text(
-                    'Lecturas recientes',
-                    style: Theme.of(context).textTheme.titleSmall,
-                  ),
+              divider,
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Text(
+                  'Lecturas recientes',
+                  style: Theme.of(context).textTheme.titleMedium,
                 ),
-                for (final ref in recent)
-                  item(
-                    Icons.history_rounded,
-                    ref.chapterLabel,
-                    () => open(ref),
-                  ),
-              ],
+              ),
+              recentList(
+                'Leídos',
+                Icons.task_alt_rounded,
+                recent,
+                'Aún no has marcado capítulos como leídos.',
+              ),
+              recentList(
+                'Abiertos',
+                Icons.history_rounded,
+                opened,
+                'Elige un pasaje para iniciar el historial.',
+              ),
             ],
           ),
         ),

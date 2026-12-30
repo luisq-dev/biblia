@@ -5,6 +5,38 @@ import 'package:flutter_test/flutter_test.dart';
 import '../helpers/test_support.dart';
 
 void main() {
+  testWidgets('La barra conserva el orden y se adapta al ancho y a la fuente', (
+    tester,
+  ) async {
+    final harness = await pumpBibleApp(tester);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    NavigationBar bar() =>
+        tester.widget<NavigationBar>(find.byType(NavigationBar));
+    expect(
+      bar().destinations.cast<NavigationDestination>().map((d) => d.label),
+      ['Lectura', 'Buscar', 'Favoritos', 'Palabras', 'Cuaderno'],
+    );
+    expect(bar().labelBehavior, NavigationDestinationLabelBehavior.alwaysShow);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 800);
+    tester.platformDispatcher.textScaleFactorTestValue = 3;
+    await tester.pumpAndSettle();
+    expect(bar().labelBehavior, NavigationDestinationLabelBehavior.alwaysHide);
+
+    await tester.tap(find.byIcon(Icons.abc_rounded));
+    await tester.pumpAndSettle();
+    expect(bar().selectedIndex, 3);
+    expect(find.text('Mis palabras'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.edit_note_outlined).last);
+    await tester.pumpAndSettle();
+    expect(bar().selectedIndex, 4);
+    expect(find.text('Cuaderno de estudio'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await disposeHarness(harness);
+  });
+
   testWidgets(
     'La barra anima el icono y el menú avanza al capítulo pendiente',
     (tester) async {
@@ -42,7 +74,13 @@ void main() {
     await openTab(tester, 'Buscar');
     await tester.tap(find.byTooltip('Abrir menú'));
     await tester.pumpAndSettle();
-    for (final label in ['Lectura', 'Buscar', 'Favoritos', 'Cuaderno']) {
+    for (final label in [
+      'Lectura',
+      'Buscar',
+      'Favoritos',
+      'Palabras',
+      'Cuaderno',
+    ]) {
       expect(
         find.descendant(of: find.byType(Drawer), matching: find.text(label)),
         findsNothing,

@@ -1,3 +1,6 @@
+import 'package:biblia/data/search/bible_search_engine.dart';
+import 'package:biblia/ui/study/practice.dart';
+import 'package:biblia/ui/study/links_screen.dart';
 import 'package:biblia/data/models/passage_group.dart';
 import 'package:biblia/data/models/bible_reference.dart';
 import 'package:biblia/data/models/study_data.dart';
@@ -9,15 +12,33 @@ import 'package:biblia/ui/study/verse_annotation_controls.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-class NotebookScreen extends StatelessWidget {
+class NotebookScreen extends StatefulWidget {
   const NotebookScreen({super.key, required this.onOpenReference});
 
   final void Function(BibleReference, {Iterable<int> additionalVerses})
   onOpenReference;
 
   @override
+  State<NotebookScreen> createState() => _NotebookScreenState();
+}
+
+class _NotebookScreenState extends State<NotebookScreen> {
+  String? query;
+  @override
   Widget build(BuildContext context) {
     final data = context.watch<StudyController>().data;
+    final term = normalizeSearchText(query?.trim() ?? '');
+    bool matches(String text) => normalizeSearchText(text).contains(term);
+    final entries = term.isEmpty
+        ? data.entries
+        : data.entries
+              .where(
+                (e) =>
+                    matches(e.title) ||
+                    matches(e.text) ||
+                    e.passages.any((p) => matches(p.label)),
+              )
+              .toList();
     return DefaultTabController(
       length: 2,
       child: Scaffold(
@@ -27,13 +48,31 @@ class NotebookScreen extends StatelessWidget {
             onPressed: () => Scaffold.of(context).openDrawer(),
             icon: const Icon(Icons.menu_rounded),
           ),
-          title: const Text('Cuaderno de estudio'),
+          title: query == null
+              ? const Text('Cuaderno de estudio')
+              : TextField(
+                  autofocus: true,
+                  onChanged: (v) => setState(() => query = v),
+                  decoration: const InputDecoration(
+                    hintText: 'Nota o libro',
+                    border: InputBorder.none,
+                  ),
+                ),
           actions: [
             IconButton(
-              tooltip: 'Nuevo estudio',
-              onPressed: () => openStudyEditor(context),
-              icon: const Icon(Icons.add_rounded),
+              tooltip: query == null
+                  ? 'Buscar en el cuaderno'
+                  : 'Cerrar búsqueda',
+              icon: Icon(query == null ? Icons.search : Icons.close),
+              onPressed: () =>
+                  setState(() => query = query == null ? '' : null),
             ),
+            if (query == null)
+              IconButton(
+                tooltip: 'Nuevo estudio',
+                onPressed: () => openStudyEditor(context),
+                icon: const Icon(Icons.add_rounded),
+              ),
           ],
           bottom: const TabBar(
             tabs: [
@@ -56,11 +95,14 @@ class NotebookScreen extends StatelessWidget {
                       ),
                     ],
                   )
+                : entries.isEmpty
+                ? const Center(child: Text('No se encontraron estudios'))
                 : ListView.builder(
+                    key: ValueKey(term),
                     padding: const EdgeInsets.all(16),
-                    itemCount: data.entries.length,
+                    itemCount: entries.length,
                     itemBuilder: (context, index) {
-                      final entry = data.entries[index];
+                      final entry = entries[index];
                       final groups = PassageGroup.group(entry.passages);
                       return Card(
                         child: Padding(
@@ -88,7 +130,7 @@ class NotebookScreen extends StatelessWidget {
                                     for (final reference in groups.take(4))
                                       ActionChip(
                                         label: Text(reference.label),
-                                        onPressed: () => onOpenReference(
+                                        onPressed: () => widget.onOpenReference(
                                           reference.first,
                                           additionalVerses: reference.references
                                               .skip(1)
@@ -119,42 +161,203 @@ class NotebookScreen extends StatelessWidget {
                     title: 'Aún no tienes anotaciones',
                     message: 'Selecciona un versículo en Lectura y abre Acciones para añadir una nota o un subrayado.',
                   )
-                : ListView(
-                    padding: const EdgeInsets.all(12),
-                    children: [
-                      for (final item in data.annotations.entries)
-                        ListTile(
-                          title: Text(item.key.label),
-                          subtitle: Text(
-                            item.value.note.isEmpty
-                                ? 'Subrayado'
-                                : item.value.note,
-                            maxLines: 3,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          leading: Icon(
-                            item.value.underline == null
-                                ? Icons.sticky_note_2_outlined
-                                : Icons.format_underlined_rounded,
-                            color: item.value.underline != null
-                                ? underlinePaint(
-                                    item.value.underline!,
-                                    Theme.of(context).brightness,
-                                  )
-                                : null,
-                          ),
-                          trailing: IconButton(
-                            tooltip: 'Editar nota de ${item.key.label}',
-                            onPressed: () => editVerseNote(context, item.key),
-                            icon: const Icon(Icons.edit_outlined),
-                          ),
-                          onTap: () => onOpenReference(item.key),
-                        ),
-                    ],
+                : _Annotations(
+                    annotations: data.annotations,
+                    term: term,
+                    onOpen: widget.onOpenReference,
                   ),
           ],
         ),
       ),
+    );
+  }
+}
+
+class _Annotations extends StatefulWidget {
+  const _Annotations({
+    required this.annotations,
+    required this.onOpen,
+    required this.term,
+  });
+  final String term;
+  final Map<BibleReference, VerseAnnotation> annotations;
+  final ValueChanged<BibleReference> onOpen;
+
+  @override
+  State<_Annotations> createState() => _AnnotationsState();
+}
+
+class _AnnotationsState extends State<_Annotations> {
+  String? tag;
+  bool notesOnly = false;
+  UnderlineColor? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final data = context.watch<StudyController>().data;
+    final tags =
+        widget.annotations.values.expand((a) => a.tags).toSet().toList()
+          ..sort();
+    if (!tags.contains(tag)) tag = null;
+    final refs = widget.annotations.keys.where((ref) {
+      final item = widget.annotations[ref]!;
+      return (widget.term.isEmpty ||
+              normalizeSearchText(ref.label).contains(widget.term) ||
+              normalizeSearchText(item.note).contains(widget.term) ||
+              item.links.any(
+                (r) => normalizeSearchText(r.label).contains(widget.term),
+              )) &&
+          (tag == null || item.tags.contains(tag)) &&
+          (!notesOnly || item.note.isNotEmpty) &&
+          (color == null || item.underline == color);
+    }).toList()..sort(compareVerses);
+
+    Widget filter(String label, {bool notes = false, UnderlineColor? shade}) =>
+        ChoiceChip(
+          label: Text(label),
+          selected: tag == null && notesOnly == notes && color == shade,
+          avatar: shade == null
+              ? null
+              : Icon(
+                  Icons.format_underlined_rounded,
+                  color: underlinePaint(shade, theme.brightness),
+                ),
+          onSelected: (_) => setState(() {
+            tag = null;
+            notesOnly = notes;
+            color = shade;
+          }),
+        );
+    return Column(
+      children: [
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Row(
+            spacing: 8,
+            children: [
+              filter('Todas'),
+              filter('Con nota', notes: true),
+              for (final name in tags)
+                ChoiceChip(
+                  label: Text('#$name'),
+                  selected: tag == name,
+                  onSelected: (v) => setState(() {
+                    tag = v ? name : null;
+                    notesOnly = false;
+                    color = null;
+                  }),
+                ),
+              for (final shade in data.activeColors)
+                filter(colorLabel(data, shade), shade: shade),
+            ],
+          ),
+        ),
+        Expanded(
+          child: refs.isEmpty && widget.term.isNotEmpty
+              ? const Center(child: Text("No se encontraron anotaciones"))
+              : refs.isEmpty
+              ? Center(
+                  child: TextButton(
+                    onPressed: () => setState(() {
+                      tag = null;
+                      notesOnly = false;
+                      color = null;
+                    }),
+                    child: const Text('Sin resultados. Ver todas'),
+                  ),
+                )
+              : ListView.builder(
+                  key: ValueKey((notesOnly, color, tag, widget.term)),
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                  itemCount: refs.length,
+                  itemBuilder: (context, index) {
+                    final ref = refs[index];
+                    final item = widget.annotations[ref]!;
+                    final shade = item.underline;
+                    final paint = shade == null
+                        ? null
+                        : underlinePaint(shade, theme.brightness);
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (index == 0 || refs[index - 1].bookId != ref.bookId)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 16, bottom: 6),
+                            child: Semantics(
+                              header: true,
+                              child: Text(
+                                ref.bookName,
+                                style: theme.textTheme.titleLarge?.copyWith(
+                                  fontFamily: 'Literata',
+                                ),
+                              ),
+                            ),
+                          ),
+                        const Divider(height: 1),
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(ref.label),
+                          subtitle: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (shade != null)
+                                Text(
+                                  'Subrayado · ${colorLabel(data, shade)}',
+                                  style: theme.textTheme.labelMedium?.copyWith(
+                                    color: paint,
+                                  ),
+                                ),
+                              if (item.tags.isNotEmpty)
+                                Text(item.tags.map((t) => '#$t').join('  ')),
+                              if (item.memorize) const Text('En repaso'),
+                              if (item.links.isNotEmpty)
+                                Wrap(
+                                  spacing: 6,
+                                  children: [
+                                    for (final link in item.links)
+                                      ActionChip(
+                                        avatar: const Icon(
+                                          Icons.link,
+                                          size: 16,
+                                        ),
+                                        label: Text(link.label),
+                                        onPressed: () => widget.onOpen(link),
+                                      ),
+                                  ],
+                                ),
+                              if (item.note.isNotEmpty)
+                                Text(
+                                  item.note,
+                                  maxLines: 3,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                            ],
+                          ),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                tooltip: 'Etiquetas de ${ref.label}',
+                                onPressed: () => editTags(context, [ref]),
+                                icon: const Icon(Icons.sell_outlined),
+                              ),
+                              IconButton(
+                                tooltip: 'Editar nota de ${ref.label}',
+                                onPressed: () => editVerseNote(context, ref),
+                                icon: const Icon(Icons.edit_outlined),
+                              ),
+                            ],
+                          ),
+                          onTap: () => widget.onOpen(ref),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+        ),
+      ],
     );
   }
 }

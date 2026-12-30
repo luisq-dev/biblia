@@ -25,6 +25,8 @@ import 'package:biblia/ui/reading/reading_controls_sheet.dart';
 import 'package:biblia/ui/settings/about_bible_screen.dart';
 import 'package:biblia/ui/settings/settings_screen.dart';
 import 'package:biblia/ui/study/notebook_screen.dart';
+import "package:biblia/ui/study/words_screen.dart";
+import "package:biblia/ui/study/practice.dart";
 import 'package:biblia/ui/study/verse_annotation_controls.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
@@ -694,12 +696,17 @@ class _ReadingBodyState extends State<_ReadingBody>
                                               ),
                                         ),
                                         const SizedBox(height: 8),
-                                        Row(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.end,
-                                          children: <Widget>[
-                                            Expanded(
-                                              child: Text(
+                                        SizedBox(
+                                          width: double.infinity,
+                                          child: Wrap(
+                                            alignment:
+                                                WrapAlignment.spaceBetween,
+                                            crossAxisAlignment:
+                                                WrapCrossAlignment.end,
+                                            spacing: 12,
+                                            runSpacing: 8,
+                                            children: <Widget>[
+                                              Text(
                                                 book?.name ??
                                                     widget.reference.bookName,
                                                 style: Theme.of(context)
@@ -712,31 +719,30 @@ class _ReadingBodyState extends State<_ReadingBody>
                                                           FontWeight.w600,
                                                     ),
                                               ),
-                                            ),
-                                            const SizedBox(width: 12),
-                                            if (widget.focusMode)
-                                              Text(
-                                                'Capítulo ${widget.chapter.number}',
-                                              )
-                                            else
-                                              FilledButton.tonalIcon(
-                                                onPressed:
-                                                    widget.onChooseBookChapter,
-                                                icon: const Icon(
-                                                  Icons.expand_more,
-                                                  size: 18,
-                                                ),
-                                                label: Text(
+                                              if (widget.focusMode)
+                                                Text(
                                                   'Capítulo ${widget.chapter.number}',
+                                                )
+                                              else
+                                                FilledButton.tonalIcon(
+                                                  onPressed: widget
+                                                      .onChooseBookChapter,
+                                                  icon: const Icon(
+                                                    Icons.expand_more,
+                                                    size: 18,
+                                                  ),
+                                                  label: Text(
+                                                    'Capítulo ${widget.chapter.number}',
+                                                  ),
+                                                  style: FilledButton.styleFrom(
+                                                    padding:
+                                                        const EdgeInsets.symmetric(
+                                                          horizontal: 12,
+                                                        ),
+                                                  ),
                                                 ),
-                                                style: FilledButton.styleFrom(
-                                                  padding:
-                                                      const EdgeInsets.symmetric(
-                                                        horizontal: 12,
-                                                      ),
-                                                ),
-                                              ),
-                                          ],
+                                            ],
+                                          ),
                                         ),
                                         const SizedBox(height: 14),
                                         Row(
@@ -1172,12 +1178,40 @@ class _VerseRow extends StatelessWidget {
                             ),
                     ),
                   ),
-                  if (showNoteButton && annotation.note.isNotEmpty)
-                    IconButton(
-                      tooltip: 'Nota de ${reference.label}',
-                      onPressed: () => editVerseNote(context, reference),
-                      visualDensity: VisualDensity.compact,
-                      icon: const Icon(Icons.sticky_note_2_outlined, size: 18),
+                  if (showNoteButton &&
+                      (annotation.tags.isNotEmpty ||
+                          annotation.groups.isNotEmpty ||
+                          annotation.note.isNotEmpty))
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (annotation.groups.isNotEmpty)
+                          IconButton(
+                            tooltip: 'Vínculos de ${reference.label}',
+                            onPressed: () => crossReferences(context, [
+                              reference,
+                            ], fromSheet: false),
+                            visualDensity: VisualDensity.compact,
+                            icon: const Icon(Icons.link_rounded, size: 19),
+                          ),
+                        if (annotation.tags.isNotEmpty)
+                          IconButton(
+                            tooltip: 'Etiquetas de ${reference.label}',
+                            onPressed: () => editTags(context, [reference]),
+                            visualDensity: VisualDensity.compact,
+                            icon: const Icon(Icons.sell_outlined, size: 18),
+                          ),
+                        if (annotation.note.isNotEmpty)
+                          IconButton(
+                            tooltip: 'Nota de ${reference.label}',
+                            onPressed: () => editVerseNote(context, reference),
+                            visualDensity: VisualDensity.compact,
+                            icon: const Icon(
+                              Icons.sticky_note_2_outlined,
+                              size: 18,
+                            ),
+                          ),
+                      ],
                     ),
                   if (isFavorite)
                     Padding(
@@ -1420,6 +1454,10 @@ class _VerseActionsSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final FavoritesController favorites = context.watch<FavoritesController>();
+    final study = context.watch<StudyController>();
+    final memorizing = verses.every(
+      (v) => study.annotationFor(reference.withVerse(v.number)).memorize,
+    );
     final bool isFavorite = verses.every(
       (verse) => favorites.isFavorite(reference.withVerse(verse.number)),
     );
@@ -1612,6 +1650,35 @@ class _VerseActionsSheet extends StatelessWidget {
                 onPressed: () => openStudyEditor(context, passages: references),
                 icon: const Icon(Icons.edit_note_rounded),
                 label: const Text('Añadir al cuaderno'),
+              ),
+              TextButton.icon(
+                onPressed: () => dictionaryFromVerse(context, {
+                  for (final v in verses) reference.withVerse(v.number): v.text,
+                }),
+                icon: const Icon(Icons.abc_rounded),
+                label: const Text('Diccionario'),
+              ),
+              TextButton.icon(
+                onPressed: () => editTags(context, references),
+                icon: const Icon(Icons.sell_outlined),
+                label: const Text('Etiquetas'),
+              ),
+              TextButton.icon(
+                onPressed: () => crossReferences(context, references),
+                icon: const Icon(Icons.link),
+                label: const Text('Referencias cruzadas'),
+              ),
+              TextButton.icon(
+                onPressed: () => saveStudyChange(
+                  context,
+                  () => study.setMemory(references, !memorizing),
+                ),
+                icon: Icon(
+                  memorizing
+                      ? Icons.check_circle_outline
+                      : Icons.style_outlined,
+                ),
+                label: Text(memorizing ? 'Quitar del repaso' : 'Memorizar'),
               ),
             ],
           ),

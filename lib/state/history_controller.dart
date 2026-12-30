@@ -9,10 +9,7 @@ import 'package:flutter/foundation.dart';
 class HistoryController extends ChangeNotifier {
   HistoryController(this._repository)
     : _progress = _repository.loadProgress(),
-      _recentChapters = _repository
-          .load()
-          .map((BibleReference reference) => reference.chapterReference())
-          .toList();
+      _recentChapters = _repository.load();
 
   final HistoryRepository _repository;
   final List<BibleReference> _recentChapters;
@@ -22,6 +19,10 @@ class HistoryController extends ChangeNotifier {
   ReadingPosition? get position => _progress.position;
   bool isCompleted(BibleReference reference) =>
       _progress.completed.contains(reference.chapterReference());
+
+  // ReadingProgress conserva el orden de marcado al guardar y restaurar.
+  Iterable<BibleReference> get recentlyCompleted =>
+      _progress.completed.toList().reversed;
 
   List<BibleReference> get completedChapters =>
       _progress.completed.toList()..sort((a, b) {
@@ -56,11 +57,16 @@ class HistoryController extends ChangeNotifier {
     required List<BibleReference> recent,
     required ReadingProgress progress,
   }) async {
-    await _repository.save(recent);
+    final chapters = recent
+        .map((r) => r.chapterReference())
+        .toSet()
+        .take(HistoryRepository.maxEntries)
+        .toList();
+    await _repository.save(chapters);
     await _repository.saveProgress(progress);
     _recentChapters
       ..clear()
-      ..addAll(recent.take(HistoryRepository.maxEntries));
+      ..addAll(chapters);
     _progress = progress;
     notifyListeners();
   }

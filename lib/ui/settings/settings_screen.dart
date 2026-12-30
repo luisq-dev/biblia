@@ -258,10 +258,11 @@ class SettingsScreen extends StatelessWidget {
                   title: const Text('Historial de lectura'),
                   subtitle: Text(
                     history.recentChapters.isEmpty
-                        ? 'Sin capítulos recientes'
-                        : '${history.recentChapters.length} capítulos recientes',
+                        ? 'Sin capítulos abiertos'
+                        : '${history.recentChapters.length} capítulos abiertos',
                   ),
-                  trailing: history.recentChapters.isEmpty
+                  trailing:
+                      history.recentChapters.isEmpty && history.position == null
                       ? null
                       : TextButton(
                           onPressed: () =>
@@ -358,7 +359,7 @@ class SettingsScreen extends StatelessWidget {
         return AlertDialog(
           title: const Text('¿Borrar el historial?'),
           content: const Text(
-            'Se eliminarán los capítulos recientes y la posición de lectura '
+            'Se eliminarán del historial los capítulos abiertos y la posición de lectura '
             'guardada. Se conservarán tus favoritos y capítulos leídos.',
           ),
           actions: <Widget>[

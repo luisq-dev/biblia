@@ -147,9 +147,7 @@ class ReadingController extends ChangeNotifier {
 
     _reference = initial;
     _highlightedVerses = const {};
-    if (initial != null) {
-      _history.record(initial);
-    }
+    // Reanudar o restaurar la sesión no equivale a abrir otro capítulo.
     notifyListeners();
   }
 

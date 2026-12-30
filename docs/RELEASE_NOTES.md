@@ -1,15 +1,14 @@
-# Biblia 1960 · 1.0.0
+# Biblia 1960 · 1.1.0
 
-Primera publicación para Android.
+> **Si usas la v1.0.0, exporta un respaldo desde Ajustes antes de desinstalar.** La v1.1.0 cambia la firma de Android y requiere reinstalar la app.
 
-- Lectura sin conexión con selección múltiple de versículos.
-- Copiar, compartir y guardar favoritos.
-- Búsqueda por palabras, frases, libros y testamentos.
-- Capítulos leídos y recuperación de la posición de lectura.
-- Respaldos JSON de favoritos, progreso, historial y ajustes.
-- Temas claro y oscuro, ocho paletas y tres fuentes incluidas.
-- Icono adaptable y monocromático de Android.
+Para migrar desde la v1.0.0 o una compilación de desarrollo, exporta el respaldo desde Ajustes y comprueba que el archivo JSON esté guardado en Descargas o fuera de la carpeta de la app. Después desinstala la versión anterior, instala la v1.1.0 e importa el respaldo desde Ajustes.
 
-Descarga `biblia-1960.apk`. El archivo `SHA256SUMS.txt` permite comprobar la integridad de la descarga.
+## Novedades
 
-Los respaldos permanecen bajo control del usuario. Exporta uno desde Ajustes antes de cambiar entre una instalación de desarrollo y la primera versión firmada: Android no permite actualizar una app con otra firmada por una clave distinta.
+- Organiza tus estudios en el cuaderno con notas, etiquetas y subrayados.
+- Guarda definiciones y citas en tu diccionario personal.
+- Agrupa pasajes relacionados y practica versículos de repaso.
+- Retoma lecturas recientes y organiza tus favoritos por categorías.
+
+Descarga `biblia-1960.apk`. Puedes verificar la descarga con `SHA256SUMS.txt`.

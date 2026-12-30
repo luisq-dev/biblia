@@ -34,6 +34,7 @@ Future<List<BibleReference>?> showStudyPicker(
   required List<BibleReference> initial,
   required Set<BibleReference> existing,
   required int limit,
+  bool versesOnly = false,
 }) => showModalBottomSheet<List<BibleReference>>(
   context: context,
   isScrollControlled: true,
@@ -42,6 +43,7 @@ Future<List<BibleReference>?> showStudyPicker(
   builder: (_) => PassagePickerSheet(
     current: initial.firstOrNull,
     studyInitial: initial,
+    versesOnly: versesOnly,
     existing: existing,
     limit: limit,
   ),
@@ -52,11 +54,13 @@ class PassagePickerSheet extends StatefulWidget {
     super.key,
     this.current,
     this.studyInitial,
+    this.versesOnly = false,
     this.existing = const {},
     this.limit = 0,
     this.mode = PassagePickerMode.passage,
   });
 
+  final bool versesOnly;
   final List<BibleReference>? studyInitial;
   final Set<BibleReference> existing;
   final int limit;
@@ -244,13 +248,15 @@ class _PassagePickerSheetState extends State<PassagePickerSheet>
           Navigator.of(context)
               .pop([for (final n in selection) ref.withVerse(n)]),
       onPick: (n) => Navigator.of(context).pop(ref.withVerse(n)),
-      onChapter: () {
-        if (multi) {
-          Navigator.of(context).pop([ref]);
-        } else {
-          Navigator.of(context).pop(ref);
-        }
-      },
+      onChapter: widget.versesOnly
+          ? null
+          : () {
+              if (multi) {
+                Navigator.of(context).pop([ref]);
+              } else {
+                Navigator.of(context).pop(ref);
+              }
+            },
     );
   }
 }
@@ -733,7 +739,7 @@ class _NumberGridState extends State<_NumberGrid> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          if (chapter != null) ...[
+                          if (chapter != null && widget.onChapter != null) ...[
                             FilledButton.tonalIcon(
                               onPressed: widget.onChapter,
                               icon: const Icon(

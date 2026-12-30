@@ -16,6 +16,7 @@ void main() {
     tester,
   ) async {
     final harness = await pumpBibleApp(tester);
+    harness.reading.openReference(firstChapter);
     String? exported;
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       BackupFiles.channel,
@@ -41,7 +42,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byIcon(Icons.file_download_outlined));
     await tester.pumpAndSettle();
-    expect(UserBackup.decode(exported!).history, isNotEmpty);
+    expect(UserBackup.decode(exported!).history, [firstChapter]);
     expect(find.text('Respaldo JSON exportado'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
     await disposeHarness(harness);

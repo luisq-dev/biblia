@@ -21,13 +21,11 @@ class HistoryRepository {
     try {
       final Object? decoded = jsonDecode(raw);
       if (decoded is! List) return <BibleReference>[];
-      final List<BibleReference> references = <BibleReference>[];
+      final references = <BibleReference>{};
       for (final Object? item in decoded) {
         if (item is! Map) continue;
         try {
-          references.add(
-            BibleReference.fromJson(Map<String, Object?>.from(item)),
-          );
+          references.add(validReference(item).chapterReference());
         } on FormatException catch (error) {
           debugPrint('Entrada de historial descartada: ${error.message}');
         }

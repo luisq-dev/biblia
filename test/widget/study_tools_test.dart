@@ -8,6 +8,40 @@ import '../helpers/test_support.dart';
 
 void main() {
   const firstVerse = BibleReference(bookId: 'GEN', chapter: 1, verse: 1);
+  testWidgets('ordena las anotaciones y filtra por nota o color', (
+    tester,
+  ) async {
+    final app = await pumpBibleApp(tester);
+    final second = firstVerse.withVerse(2);
+    await app.study.setUnderline([second], UnderlineColor.rose);
+    await app.study.setNote(firstVerse, 'Mi nota');
+    await openTab(tester, 'Cuaderno');
+    Future<void> tap(String label) async {
+      final target = find.text(label);
+      await tester.ensureVisible(target);
+      await tester.pumpAndSettle();
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+    }
+
+    await tap('Anotaciones');
+    expect(
+      tester.getTopLeft(find.text('Génesis 1:1')).dy,
+      lessThan(tester.getTopLeft(find.text('Génesis 1:2')).dy),
+    );
+    await tap('Con nota');
+    expect(find.text('Mi nota'), findsOneWidget);
+    expect(find.text('Génesis 1:2'), findsNothing);
+    await tap('Rosa');
+    expect(find.text('Mi nota'), findsNothing);
+    expect(find.text('Subrayado · Rosa'), findsOneWidget);
+    await tap('Azul');
+    await tap('Sin resultados. Ver todas');
+    expect(find.text('Mi nota'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await disposeHarness(app);
+  });
+
   const verseText =
       'Versículo de prueba con amor y esperanza para la interfaz.';
 

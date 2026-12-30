@@ -148,6 +148,9 @@ void main() {
       );
       expect(reading.currentChapter?.verses, hasLength(3));
       expect(reading.isReady, isTrue);
+      expect(history.recentChapters, isEmpty);
+      reading.restoreSavedPosition();
+      expect(history.recentChapters, isEmpty);
     });
 
     test('navega al capítulo siguiente y anterior', () {
